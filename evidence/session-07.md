@@ -104,11 +104,11 @@ Forensisch ausgewertet durch unseren eigenen **`cost_agent`** ([`cost_analysis.j
 | **Agenten – Qualitätssicherung A3** | 2 Ollama-Läufe (`HP-T7-FAULT-Q03`, `HP-T7-FAULT-FIXED`; 14 Calls) | `20,25` |
 | **Agenten – Experiment R-02** | `R-02-BASELINE-1` (12 Calls, separat ausgewiesen!) | `18,12` |
 | **Agenten – Cost & Integration Audit** | `cost_agent` (`1,20 Cr.`) + `integration_agent` Handover-Audit (`1,06 Cr.`) | `2,26` |
-| **CI-Läufe (GitHub Actions)** | 5 Läufe auf `main`: `44818087291` (`dde1ea1` ✅), `44829427257` (`0d3a93a` ✅), `44831252679` (`4a33c7a` ✅), `44832158410` (`d392312` ❌ transienter CI-Fehllauf), + Abschluss-Sync-Push (vorab gezählt à 1,00 Cr.) | `5,00` |
+| **CI-Läufe (GitHub Actions)** | 6 Läufe auf `main`: `dde1ea1` (✅), `0d3a93a` (✅), `4a33c7a` (✅), `d392312` (❌ `.pyc`-Cache-Race in T7-Test), `3cbb572` (❌ `.pyc`-Cache-Race), + Fix-Push (vorab gezählt à 1,00 Cr.) | `6,00` |
 | **Externe Cloud-Kosten** | 100 % lokales Ollama (`qwen3.5:9b`) | `0,00` |
-| **GESAMT TERMIN 7 (Ist)** | **Planbudget T7 aus T6: `300,00 Credits`** | **`318,80 Credits`** |
+| **GESAMT TERMIN 7 (Ist)** | **Planbudget T7 aus T6: `300,00 Credits`** | **`319,80 Credits`** |
 
-- **Erklärung der Planabweichung (`+18,80 Credits` / `+6,3 %`):** Die Überschreitung entsteht durch den ehrlich verbuchten Fehllauf `HP-T7-B-WEBUI` (`11,23 Cr.`), die 5 GitHub-Actions-CI-Läufe (inkl. Fehllauf `44832158410`) sowie die bewusste Entscheidung, alle Bereich-B-Einzeltasks real über das lokale LLM durch die 8-Agenten-Pipeline laufen zu lassen. Die Termin-8-Änderungsreserve (`200,00 Credits`) bleibt unangetastet.
+- **Erklärung der Planabweichung (`+19,80 Credits` / `+6,6 %`):** Die Überschreitung entsteht durch den ehrlich verbuchten Fehllauf `HP-T7-B-WEBUI` (`11,23 Cr.`), die 6 GitHub-Actions-CI-Läufe (inkl. `.pyc`-Cache-Fix) sowie die bewusste Entscheidung, alle Bereich-B-Einzeltasks real über das lokale LLM durch die 8-Agenten-Pipeline laufen zu lassen. Die Termin-8-Änderungsreserve (`200,00 Credits`) bleibt unangetastet.
 
 ---
 

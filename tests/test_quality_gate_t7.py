@@ -327,7 +327,10 @@ def test_t7_quality_gate_recovers_after_fault_correction(tmp_path):
     assert res_fault["result_state"]["human_approval"]["quality_gate_blocked"] is True
 
     # 2. Fehler beheben -> Gate besteht und erlaubt Freigabe
+    # __pycache__ entfernen, da Fehler- und Korrekturversion identische Dateigröße haben
+    # und auf schnellen Linux-CI-Runnern innerhalb derselben Sekunde (gleiche .pyc-mtime) laufen.
     q_path.write_text(original, encoding="utf-8")
+    shutil.rmtree(hp / "__pycache__", ignore_errors=True)
     fixed_trace = tmp_path / "e2e_fixed.jsonl"
     res_fixed = run_feature_pipeline(
         EngineeringTask(
