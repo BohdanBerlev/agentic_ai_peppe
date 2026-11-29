@@ -1,0 +1,179 @@
+"""Unit tests for Termin 8 Factory improvement F-NEW-T8 (Multi-File Backend Agent) and Human Gate Safeguards."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.backend_agent import apply_backend_changes, my_backend_agent
+from src.workflows.feature_pipeline import (
+    collect_pipeline_warnings,
+    record_human_decision,
+)
+
+
+def test_fnew_t8_multi_file_surgical_edits_coordinated(tmp_path: Path) -> None:
+    """Verify F-NEW-T8 updates multiple authorized files atomically via compact surgical edits."""
+    (tmp_path / "quotation.py").write_text(
+        'def build_export_payload(quote: dict) -> dict:\n    return quote\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "app.py").write_text(
+        'def post_quote(quote: dict) -> dict:\n    return build_export_payload(quote)\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "test_quotation.py").write_text(
+        'def test_export():\n    assert export_data == quote\n',
+        encoding="utf-8",
+    )
+
+    mock_llm = MagicMock()
+    mock_llm.model = "qwen3.5:9b-mock"
+    mock_llm.invoke.return_value = AIMessage(
+        content=json.dumps(
+            {
+                "status_str": "approved",
+                "summary": "Separated export payload from quote endpoint and added calculation_note test.",
+                "edits": [
+                    {
+                        "path": "quotation.py",
+                        "old": "    return quote",
+                        "new": '    payload = dict(quote)\n    payload["calculation_note"] = "Net amounts; shipping shown separately."\n    return payload',
+                    },
+                    {
+                        "path": "app.py",
+                        "old": "    return build_export_payload(quote)",
+                        "new": "    return quote",
+                    },
+                    {
+                        "path": "test_quotation.py",
+                        "old": "    assert export_data == quote",
+                        "new": '    assert export_data["calculation_note"] == "Net amounts; shipping shown separately."',
+                    },
+                ],
+            }
+        )
+    )
+
+    trace_path = tmp_path / "trace.jsonl"
+    state = {
+        "workflow_id": "wf-fnew-t8-test",
+        "trace_file": str(trace_path),
+        "_injected_llm": mock_llm,
+        "task": {
+            "task_id": "R-02",
+            "project_id": "client-02",
+            "target_dir": str(tmp_path),
+            "description": "Add calculation_note to export only and add test.",
+            "input_files": ["quotation.py", "app.py", "test_quotation.py"],
+            "test_targets": ["test_quotation.py"],
+        },
+        "requirements_report": {"status_str": "approved", "summary": "ok"},
+        "project_plan_report": {"status_str": "approved", "summary": "ok"},
+        "architecture_report": {"status_str": "approved", "summary": "ok"},
+    }
+
+    res = my_backend_agent(state, attempt=1)
+    assert res["status_str"] == "approved"
+    assert res["modified_files"] == ["quotation.py", "app.py", "test_quotation.py"]
+    assert "calculation_note" in (tmp_path / "quotation.py").read_text(encoding="utf-8")
+    assert "return quote" in (tmp_path / "app.py").read_text(encoding="utf-8")
+    assert "Net amounts; shipping shown separately." in (tmp_path / "test_quotation.py").read_text(encoding="utf-8")
+
+
+def test_fnew_t8_blocks_unauthorized_file_modification(tmp_path: Path) -> None:
+    """Verify F-NEW-T8 strictly blocks edits to files outside task input_files (e.g. customer fixtures)."""
+    (tmp_path / "quotation.py").write_text("x = 1\n", encoding="utf-8")
+    fixture_dir = tmp_path / "fixtures"
+    fixture_dir.mkdir()
+    fixture_file = fixture_dir / "HansePack_Referenzfaelle.json"
+    fixture_file.write_text('{"unchanged": true}\n', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Security Violation"):
+        apply_backend_changes(
+            {
+                "edits": [
+                    {
+                        "path": "fixtures/HansePack_Referenzfaelle.json",
+                        "old": '{"unchanged": true}',
+                        "new": '{"unchanged": false}',
+                    }
+                ]
+            },
+            authorized_files=["quotation.py"],
+            current_files={"quotation.py": "x = 1\n"},
+            target_dir=tmp_path,
+        )
+
+    assert fixture_file.read_text(encoding="utf-8") == '{"unchanged": true}\n'
+
+
+def test_t8_human_gate_requires_explicit_warning_review_on_escalated_trace(tmp_path: Path) -> None:
+    """Verify Priority #1: escalated/invalid_output traces cannot be approved without reviewed_warnings."""
+    trace_file = tmp_path / "escalated_trace.jsonl"
+    summary_record = {
+        "record_type": "workflow_summary",
+        "workflow_id": "wf-esc-1",
+        "task_id": "CR-02",
+        "agent": "feature_pipeline_workflow",
+        "status": "invalid_output",
+        "result_state": {
+            "project_plan": {
+                "status_str": "unparseable",
+                "summary": "Parsing error: Unterminated string",
+            },
+            "qa_security": {
+                "status_str": "approved",
+                "summary": "67 passed",
+                "pytest_execution": {"tests_executed": True, "tests_passed": True, "exit_code": 0},
+            },
+            "security_audit": {
+                "status_str": "changes_requested",
+                "summary": "No login configured on local app",
+            },
+            "human_approval": {
+                "decision": "escalate_to_human_review",
+                "agent_recommendation": "escalate_to_human_review",
+                "reviewed_artifacts": ["project_plan_report", "qa_security_report", "security_audit_report"],
+            },
+        },
+    }
+    trace_file.write_text(json.dumps(summary_record) + "\n", encoding="utf-8")
+
+    warnings = collect_pipeline_warnings(summary_record["result_state"])
+    assert len(warnings) == 2
+
+    # Unbegründetes Durchwinken ohne reviewed_warnings wird technisch verweigert
+    with pytest.raises(ValueError, match="Human Gate Safeguard"):
+        record_human_decision(
+            str(trace_file),
+            reviewer_name="Lars Boos",
+            decision="approved",
+            note="Tests grün",
+            review_seconds=42.5,
+            review_time_source="measured",
+        )
+
+    # Mit konkreter Prüfung der Warnungen und sauberer Zeitquelle wird die Freigabe revisionssicher protokolliert
+    event = record_human_decision(
+        str(trace_file),
+        reviewer_name="Lars Boos",
+        decision="approved",
+        note="Produktcode und alle 67 HP-V2-Tests manuell geprüft.",
+        review_seconds=42.5,
+        review_time_source="measured",
+        reviewed_warnings=[
+            "project_plan (unparseable): Planungs-Artefakt durch Token-Limit abgeschnitten; Scope lag vollständig in issue_cr02.md vor.",
+            "security_audit (changes_requested): Fehlendes Login ist laut Kundenbriefing HansePack explizit ausgeschlossen (lokale B2B-App).",
+        ],
+        product_commit="abc1234",
+        test_status="67 passed",
+    )
+    assert event["decision"] == "approved"
+    assert event["review_time_source"] == "measured"
+    assert len(event["reviewed_warnings"]) == 2
+    assert event["human_approval"]["review_time_source"] == "measured"

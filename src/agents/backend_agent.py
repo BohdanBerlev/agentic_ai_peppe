@@ -425,38 +425,145 @@ def run_backend_agent(
     return result
 
 
+def _apply_surgical_edit(content: str, old: str, new: str, path: str) -> str:
+    """F-NEW-T8: Wendet ein gezieltes Search/Replace-Snippet fehlertolerant auf eine Datei an."""
+    if not old:
+        return content + ("\n" if content and not content.endswith("\n") else "") + new
+
+    if old in content:
+        return content.replace(old, new, 1)
+
+    # CRLF/LF-Normalisierung fuer plattformuebergreifende Treffer
+    use_crlf = "\r\n" in content
+    content_lf = content.replace("\r\n", "\n")
+    old_lf = old.replace("\r\n", "\n")
+    new_lf = new.replace("\r\n", "\n")
+    if old_lf in content_lf:
+        updated_lf = content_lf.replace(old_lf, new_lf, 1)
+        return updated_lf.replace("\n", "\r\n") if use_crlf else updated_lf
+
+    # Zeilenweiser Fallback bei leichten Whitespace-Abweichungen am Zeilenende
+    src_lines = content_lf.split("\n")
+    old_lines = [ln.rstrip() for ln in old_lf.strip("\n").split("\n")]
+    if old_lines:
+        matches: list[int] = []
+        win = len(old_lines)
+        for idx in range(len(src_lines) - win + 1):
+            if [ln.rstrip() for ln in src_lines[idx : idx + win]] == old_lines:
+                matches.append(idx)
+        if len(matches) == 1:
+            start_idx = matches[0]
+            new_lines = new_lf.strip("\n").split("\n")
+            merged = src_lines[:start_idx] + new_lines + src_lines[start_idx + win :]
+            joined = "\n".join(merged)
+            return joined.replace("\n", "\r\n") if use_crlf else joined
+
+    raise ValueError(f"Edit target snippet not found in '{path}': {old[:100]!r}")
+
+
+def apply_backend_changes(
+    parsed: dict[str, Any],
+    *,
+    authorized_files: list[str],
+    current_files: dict[str, str],
+    target_dir: str | Path | None = None,
+) -> list[str]:
+    """F-NEW-T8: Autorisierter Multi-File-Schreibzugriff fuer den Backend-Agenten.
+
+    Erlaubt gezielte Datei-Edits ('edits'), Voll-Updates ('files') sowie das
+    abwaertskompatible Einzeldatei-Feld ('code') – strikt begrenzt auf authorized_files.
+    """
+    allowed = set(authorized_files)
+    buffers: dict[str, str] = dict(current_files)
+    modified: list[str] = []
+
+    def _check_allowed(rel_path: str) -> str:
+        norm = rel_path.replace("\\", "/").strip()
+        if norm not in allowed:
+            raise ValueError(
+                f"Security Violation: File '{norm}' is not in authorized input_files {authorized_files}"
+            )
+        return norm
+
+    def _mark_modified(rel_path: str) -> None:
+        if rel_path not in modified:
+            modified.append(rel_path)
+
+    edits = parsed.get("edits")
+    files_field = parsed.get("files")
+
+    if isinstance(edits, list) and edits:
+        for item in edits:
+            if not isinstance(item, dict):
+                continue
+            rel_path = _check_allowed(str(item.get("path", "")))
+            base_text = buffers.get(rel_path, "")
+            if isinstance(item.get("replacements"), list):
+                for rep in item["replacements"]:
+                    if isinstance(rep, dict) and "old" in rep and "new" in rep:
+                        base_text = _apply_surgical_edit(
+                            base_text, str(rep["old"]), str(rep["new"]), rel_path
+                        )
+            elif "old" in item and "new" in item:
+                base_text = _apply_surgical_edit(
+                    base_text, str(item["old"]), str(item["new"]), rel_path
+                )
+            elif isinstance(item.get("code"), str):
+                base_text = item["code"]
+            buffers[rel_path] = base_text
+            _mark_modified(rel_path)
+
+    if isinstance(files_field, list) and files_field:
+        for entry in files_field:
+            if isinstance(entry, dict) and entry.get("path") and isinstance(entry.get("code"), str):
+                rel_path = _check_allowed(str(entry["path"]))
+                buffers[rel_path] = entry["code"]
+                _mark_modified(rel_path)
+    elif isinstance(files_field, dict) and files_field:
+        for raw_path, file_code in files_field.items():
+            if isinstance(file_code, str):
+                rel_path = _check_allowed(str(raw_path))
+                buffers[rel_path] = file_code
+                _mark_modified(rel_path)
+
+    if not modified and isinstance(parsed.get("code"), str) and parsed.get("code"):
+        primary = _check_allowed(authorized_files[0])
+        buffers[primary] = parsed["code"]
+        _mark_modified(primary)
+
+    for rel_path in modified:
+        if target_dir:
+            write_repository_text_file(rel_path, buffers[rel_path], base_dir=target_dir)
+        else:
+            write_repository_text_file(rel_path, buffers[rel_path])
+
+    return modified
+
+
 def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
     """
     Contract-Funktion für die Multi-Agenten-Pipeline (src/workflows/feature_pipeline.py).
-    
-    1. Input:
-       - state['task']['description']: Feature-Aufgabe
-       - state['task']['input_files']: Zieldateien (default: ["src/app/main.py"])
-       - state['requirements_report']: Akzeptanzkriterien vom PO
-       - state['project_plan_report']: WPs vom PM
-       - state['architecture_report']: Vorgaben / Interfaces vom SA
-       - state['qa_security_report']: Feedback / Fehler bei attempt > 1
-    
-    2. Output:
-       {
-           "status_str": "approved", # oder "changes_requested"
-           "summary": "...",
-           "modified_files": ["src/app/main.py"],
-           "attempt": attempt
-       }
+
+    F-NEW-T8: Unterstützt neben Einzeldateien auch autorisierte Multi-File-Änderungen
+    über alle in state['task']['input_files'] freigegebenen Projektdateien.
     """
     task = state.get("task", {})
     task_id = task.get("task_id", "BACKEND-IMPL-001")
     task_desc = task.get("description", "Implement requested backend feature.")
-    input_files = task.get("input_files") or ["src/app/main.py"]
-    target_file = input_files[0]
+    raw_inputs = task.get("input_files") or ["src/app/main.py"]
+    authorized_files = list(dict.fromkeys(f.replace("\\", "/").strip() for f in raw_inputs if f))
+    target_file = authorized_files[0]
+    test_targets = [
+        t.replace("\\", "/").strip()
+        for t in (task.get("test_targets") or [])
+        if t and t.replace("\\", "/").strip() not in authorized_files
+    ]
     target_dir = task.get("target_dir")
     wf_id = state.get("workflow_id") or str(uuid.uuid4())
     trace_file = state.get("trace_file")
     started = time.perf_counter()
     run_id = str(uuid.uuid4())
 
-    # Context aus den Upstream-Rollen zusammenstellen
     req_rep = state.get("requirements_report", {})
     plan_rep = state.get("project_plan_report", {})
     arch_rep = state.get("architecture_report", {})
@@ -477,51 +584,110 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         f"\nArchitecture Spec (SA):\n{json.dumps(arch_rep, indent=2)}",
     ]
 
-    # Falls attempt > 1, Feedback von QA / pytest einbinden
     if attempt > 1 and qa_rep:
-        feedback_parts.append(f"\nPREVIOUS QA / TEST FEEDBACK (Attempt {attempt - 1}):\n{json.dumps(qa_rep, indent=2)}")
+        feedback_parts.append(
+            f"\nPREVIOUS QA / TEST FEEDBACK (Attempt {attempt - 1}):\n{json.dumps(qa_rep, indent=2)}"
+        )
 
     full_spec = "\n\n".join(feedback_parts)
     tools_used = ["read_repository_text_file"]
 
-    try:
-        current_code = (
-            read_repository_text_file(target_file, base_dir=target_dir)
-            if target_dir
-            else read_repository_text_file(target_file)
-        )
-    except Exception:
-        current_code = ""
+    current_files: dict[str, str] = {}
+    for rel_path in authorized_files:
+        try:
+            current_files[rel_path] = (
+                read_repository_text_file(rel_path, base_dir=target_dir)
+                if target_dir
+                else read_repository_text_file(rel_path)
+            )
+        except Exception:
+            current_files[rel_path] = ""
 
-    # LLM instanziieren (nutzt injiziertes Test-LLM falls vorhanden)
+    readonly_test_context: list[str] = []
+    if len(authorized_files) > 1 or attempt > 1:
+        for t_path in test_targets:
+            try:
+                t_code = (
+                    read_repository_text_file(t_path, base_dir=target_dir)
+                    if target_dir
+                    else read_repository_text_file(t_path)
+                )
+                readonly_test_context.append(
+                    f"--- Read-Only Test Suite ({t_path}) ---\n{t_code[:4000]}"
+                )
+            except Exception:
+                pass
+
     llm = state.get("_injected_llm") or get_chat_model(json_mode=True)
 
-    system = SystemMessage(
-        content=(
-            "You are the Implementation / Backend Engineer. Implement or update the source code (Python, HTML5, or CSS3) "
-            "for the target file based on the specifications provided by PO, PM, Architect, and QA.\n"
-            "Preserve all mandatory customer texts verbatim when editing HTML/CSS.\n"
-            "Return ONLY a valid JSON object matching this schema:\n"
-            "{\n"
-            '  "status_str": "approved",\n'
-            '  "summary": "Summary of what was changed",\n'
-            '  "code": "FULL_SOURCE_CODE_OF_TARGET_FILE"\n'
-            "}\n"
-            "If you cannot implement the request or if there is a fatal blocker, set 'status_str' to 'changes_requested'.\n"
-            "Do not include any text outside the JSON object."
+    if len(authorized_files) == 1:
+        system = SystemMessage(
+            content=(
+                "You are the Implementation / Backend Engineer. Implement or update the source code (Python, HTML5, or CSS3) "
+                "for the target file based on the specifications provided by PO, PM, Architect, and QA.\n"
+                "Preserve all mandatory customer texts verbatim when editing HTML/CSS.\n"
+                "Return ONLY a valid JSON object matching this schema:\n"
+                "{\n"
+                '  "status_str": "approved",\n'
+                '  "summary": "Summary of what was changed",\n'
+                '  "code": "FULL_SOURCE_CODE_OF_TARGET_FILE"\n'
+                "}\n"
+                "If you cannot implement the request or if there is a fatal blocker, set 'status_str' to 'changes_requested'.\n"
+                "Do not include any text outside the JSON object."
+            )
         )
-    )
-
-    human = HumanMessage(
-        content=(
-            f"Target File: {target_file}\n"
-            f"Attempt: {attempt}\n\n"
-            f"Specifications & Context:\n{full_spec}\n\n"
-            f"Current Code of {target_file}:\n{current_code}"
+        human_parts = [
+            f"Target File: {target_file}",
+            f"Attempt: {attempt}\n",
+            f"Specifications & Context:\n{full_spec}\n",
+            f"Current Code of {target_file}:\n{current_files.get(target_file, '')}",
+        ]
+        if readonly_test_context:
+            human_parts.append("\n\n" + "\n\n".join(readonly_test_context))
+        human = HumanMessage(content="\n".join(human_parts))
+    else:
+        files_listing = "\n\n".join(
+            f"=== Authorized File: {path} ===\n{code}"
+            for path, code in current_files.items()
         )
-    )
+        system = SystemMessage(
+            content=(
+                "You are the Implementation / Backend Engineer (F-NEW-T8 Multi-File Mode). "
+                "Update all necessary files from the Authorized Editable Files list so that code, API, UI, "
+                "and tests stay 100% consistent. You may ONLY edit paths listed in Authorized Editable Files.\n"
+                "Prefer compact surgical 'edits' (exact 'old' snippet -> 'new' replacement) so your JSON response "
+                "never exceeds output token limits. To append a new test/function at the end of a file, use the last "
+                "few existing lines of that file in 'old' and include them plus the new function in 'new'.\n"
+                "Return ONLY a valid JSON object matching this schema:\n"
+                "{\n"
+                '  "status_str": "approved",\n'
+                '  "summary": "Summary of coordinated multi-file changes",\n'
+                '  "edits": [\n'
+                '    {"path": "authorized_file.py", "old": "exact existing lines", "new": "updated lines"}\n'
+                "  ]\n"
+                "}\n"
+                "(Alternatively, 'files': [{'path': '...', 'code': 'FULL_CODE'}] is also accepted for complete rewrites.)\n"
+                "Do not include any text outside the JSON object."
+            )
+        )
+        human_parts = [
+            f"Authorized Editable Files: {json.dumps(authorized_files)}",
+            f"Attempt: {attempt}\n",
+            f"Specifications & Context:\n{full_spec}\n",
+            f"Current Contents of Authorized Editable Files:\n{files_listing}",
+        ]
+        if readonly_test_context:
+            human_parts.append(
+                "\n\nRead-Only Verification Tests (DO NOT EDIT these files, ensure your code passes them):\n"
+                + "\n\n".join(readonly_test_context)
+            )
+        human = HumanMessage(content="\n".join(human_parts))
 
+    in_tok: int | None = None
+    out_tok: int | None = None
+    llm_called = False
     try:
+        llm_called = True
         response = llm.invoke([system, human])
         in_tok, out_tok = usage_from_message(response)
         text = _message_text(response).strip()
@@ -537,20 +703,23 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
             text = text[start : end + 1]
 
         parsed = _parse_backend_output(text)
-
-        new_code = parsed.get("code")
-        if new_code:
+        modified_files = apply_backend_changes(
+            parsed,
+            authorized_files=authorized_files,
+            current_files=current_files,
+            target_dir=target_dir,
+        )
+        if modified_files:
             tools_used.append("write_repository_text_file")
-            if target_dir:
-                write_repository_text_file(target_file, new_code, base_dir=target_dir)
-            else:
-                write_repository_text_file(target_file, new_code)
 
         status_str = parsed.get("status_str", "approved")
         if status_str not in ("approved", "changes_requested"):
             status_str = "approved"
 
-        summary = parsed.get("summary", f"Backend implemented changes for {target_file} (attempt {attempt}).")
+        summary = parsed.get(
+            "summary",
+            f"Backend implemented changes for {', '.join(modified_files or [target_file])} (attempt {attempt}).",
+        )
         duration = time.perf_counter() - started
 
         if trace_file:
@@ -568,6 +737,7 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
                     "status": "success",
                     "result_status": status_str,
                     "tools": tools_used,
+                    "modified_files": modified_files or [target_file],
                     "calls": 1,
                     "duration_seconds": round(duration, 4),
                     "input_tokens": in_tok,
@@ -585,14 +755,47 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         return {
             "status_str": status_str,
             "summary": summary,
-            "modified_files": [target_file],
+            "modified_files": modified_files or [target_file],
             "attempt": attempt,
         }
     except Exception as exc:
+        duration = time.perf_counter() - started
+        if trace_file and llm_called:
+            try:
+                from src.app.settings import get_settings
+                settings = get_settings()
+                append_trace(
+                    {
+                        "run_id": run_id,
+                        "workflow_id": wf_id,
+                        "task_id": task_id,
+                        "agent": "backend_agent",
+                        "role": "backend_api_engineer",
+                        "provider": settings.llm_provider if not state.get("_injected_llm") else "injected",
+                        "model": settings.llm_model if not state.get("_injected_llm") else getattr(llm, "model", "mock"),
+                        "status": "error",
+                        "result_status": "changes_requested",
+                        "tools": tools_used,
+                        "calls": 1,
+                        "duration_seconds": round(duration, 4),
+                        "input_tokens": in_tok,
+                        "output_tokens": out_tok,
+                        "error": str(exc),
+                        "estimated_cost_credits": estimate_cost_credits(
+                            duration_seconds=duration,
+                            input_tokens=in_tok or 0,
+                            output_tokens=out_tok or 0,
+                            calls=1,
+                        ),
+                    },
+                    trace_file,
+                )
+            except Exception:
+                pass
         return {
             "status_str": "changes_requested",
             "summary": f"Backend agent error on attempt {attempt}: {exc}",
-            "modified_files": [target_file],
+            "modified_files": [],
             "attempt": attempt,
         }
 

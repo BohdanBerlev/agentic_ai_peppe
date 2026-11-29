@@ -121,11 +121,39 @@ class HumanApprovalRecord(BaseModel):
     reviewed_artifacts: list[str] = Field(default_factory=list)
     timestamp: str
     human_review_seconds: float = 0.0
+    review_time_source: Literal["measured", "estimated", "none"] = "none"
+    reviewed_warnings: list[str] = Field(default_factory=list)
     note: str
     quality_gate_blocked: bool = False
     product_tests_passed: bool | None = None
     product_commit: str | None = None
     test_status: str | None = None
+
+
+def collect_pipeline_warnings(result_state: dict[str, Any]) -> list[str]:
+    """Termin 8 (T7-Feedback Prioritaet 1): Sammelt alle nicht-gruenen Vorstufen-/Audit-Warnungen fuer den Gate-Review."""
+    warnings: list[str] = []
+    if result_state.get("context_error"):
+        warnings.append(f"context_error: {result_state['context_error']}")
+    role_keys = (
+        "requirements",
+        "project_plan",
+        "agent_design",
+        "architecture",
+        "implementation",
+        "qa_security",
+        "security_audit",
+        "integration",
+    )
+    for key in role_keys:
+        rep = result_state.get(key)
+        if not isinstance(rep, dict) or not rep:
+            continue
+        st = rep.get("status_str")
+        if st and st != "approved":
+            summary = str(rep.get("summary", "")).strip().replace("\n", " ")[:180]
+            warnings.append(f"{key} ({st}): {summary}")
+    return warnings
 
 
 class PipelineState(TypedDict, total=False):
@@ -508,6 +536,30 @@ def build_pipeline_graph(
                     "und als 'changes_requested' protokolliert."
                 )
 
+            detected_warnings = collect_pipeline_warnings(
+                {
+                    "requirements": req_rep,
+                    "project_plan": pm_rep,
+                    "agent_design": ae_rep,
+                    "architecture": arch_rep,
+                    "implementation": state.get("implementation_report") or {},
+                    "qa_security": qa_rep,
+                    "security_audit": sec_rep,
+                    "integration": int_rep,
+                }
+            )
+            reviewed_warnings_list: list[str] = []
+            if decision == "approved" and detected_warnings:
+                print("\nFolgende Agenten-Warnungen liegen vor und muessen einzeln bewertet werden:")
+                for idx, w in enumerate(detected_warnings, 1):
+                    print(f"  [{idx}] {w}")
+                w_note = ""
+                while not w_note:
+                    w_note = input(
+                        "Pflichtangabe: Warum koennen diese Warnungen trotz Freigabe akzeptiert werden?: "
+                    ).strip()
+                reviewed_warnings_list = [f"{w} -> Geprueft: {w_note}" for w in detected_warnings]
+
             note = input("Begründung / Notiz zur Entscheidung (Pflicht bei Abweichung): ").strip()
             if not note:
                 note = f"Manuelle Entscheidung ({decision}) durch {reviewer_name}."
@@ -521,6 +573,8 @@ def build_pipeline_graph(
                 reviewed_artifacts=reviewed_artifacts,
                 timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
                 human_review_seconds=human_duration,
+                review_time_source="measured",
+                reviewed_warnings=reviewed_warnings_list,
                 note=note,
                 quality_gate_blocked=gate_blocked,
                 product_tests_passed=tests_passed_flag,
@@ -752,6 +806,8 @@ def record_human_decision(
     decision: Literal["approved", "changes_requested", "escalate_to_human_review"],
     note: str,
     review_seconds: float = 0.0,
+    review_time_source: Literal["measured", "estimated"] = "estimated",
+    reviewed_warnings: list[str] | None = None,
     product_commit: str | None = None,
     test_status: str | None = None,
     timestamp: str | None = None,
@@ -773,15 +829,32 @@ def record_human_decision(
     if not summary_rec:
         raise ValueError("No feature_pipeline_workflow record found in trace file.")
 
-    prev_human = summary_rec.get("result_state", {}).get("human_approval", {})
-    qa_state = summary_rec.get("result_state", {}).get("qa_security") or {}
+    res_state = summary_rec.get("result_state") or {}
+    prev_human = res_state.get("human_approval", {})
+    qa_state = res_state.get("qa_security") or {}
+    agent_rec = prev_human.get("agent_recommendation", "changes_requested")
     decision, gate_blocked = enforce_quality_gate(decision, qa_state)
     if gate_blocked:
         note = f"[QUALITY GATE BLOCK: Produkttests fehlgeschlagen, Freigabe verweigert] {note}"
+
+    detected_warnings = collect_pipeline_warnings(res_state)
+    needs_warning_signoff = (
+        summary_rec.get("status") in ("invalid_output", "escalated")
+        or agent_rec != "approved"
+    )
+    cleaned_warnings = [w.strip() for w in (reviewed_warnings or []) if w and w.strip()]
+    if decision == "approved" and needs_warning_signoff and not cleaned_warnings:
+        raise ValueError(
+            "Human Gate Safeguard (T8): Trace weist Warnungen/Eskalation auf "
+            f"(status={summary_rec.get('status')!r}, agent_recommendation={agent_rec!r}; "
+            f"warnings={detected_warnings}). Fuer 'approved' muss 'reviewed_warnings' "
+            "konkret dokumentieren, welche Warnungen geprueft und warum sie akzeptiert wurden."
+        )
+
     approval = HumanApprovalRecord(
         reviewed_by=reviewer_name,
         decision=decision,
-        agent_recommendation=prev_human.get("agent_recommendation", "changes_requested"),
+        agent_recommendation=agent_rec,
         task_id=summary_rec.get("task_id", "UNKNOWN"),
         reviewed_artifacts=prev_human.get(
             "reviewed_artifacts",
@@ -789,6 +862,8 @@ def record_human_decision(
         ),
         timestamp=timestamp or time.strftime("%Y-%m-%d %H:%M:%S"),
         human_review_seconds=round(review_seconds, 4),
+        review_time_source=review_time_source,
+        reviewed_warnings=cleaned_warnings,
         note=note,
         quality_gate_blocked=gate_blocked,
         product_commit=product_commit,
@@ -809,11 +884,26 @@ def record_human_decision(
         "test_status": test_status,
         "timestamp": timestamp or time.strftime("%Y-%m-%d %H:%M:%S"),
         "human_review_seconds": round(review_seconds, 4),
+        "review_time_source": review_time_source,
+        "reviewed_warnings": cleaned_warnings,
+        "detected_warnings": detected_warnings,
         "human_approval": approval,
         "estimated_cost_credits": 0.0,
     }
     append_trace(decision_event, str(path))
     return decision_event
+
+
+def _flatten_cli_paths(raw_values: list[str] | None, fallback: list[str]) -> list[str]:
+    if not raw_values:
+        return list(fallback)
+    items: list[str] = []
+    for entry in raw_values:
+        for part in entry.split(","):
+            cleaned = part.strip()
+            if cleaned and cleaned not in items:
+                items.append(cleaned)
+    return items or list(fallback)
 
 
 if __name__ == "__main__":
@@ -822,8 +912,8 @@ if __name__ == "__main__":
     parser.add_argument("--task-id", type=str, default="DRYRUN-002")
     parser.add_argument("--project-id", type=str, default="client-01")
     parser.add_argument("--target-dir", type=str, default=None)
-    parser.add_argument("--input-file", type=str, default=None)
-    parser.add_argument("--test-target", type=str, default=None)
+    parser.add_argument("--input-file", type=str, action="append", default=None)
+    parser.add_argument("--test-target", type=str, action="append", default=None)
     parser.add_argument("--parent-workflow-id", type=str, default=None)
     parser.add_argument("--feedback", type=str, default=None)
     parser.add_argument("--full-company", action="store_true")
@@ -840,8 +930,8 @@ if __name__ == "__main__":
     else:
         default_input = ["src/app/main.py"]
         default_test = ["tests/test_work_items_api.py"]
-    input_files = [args.input_file] if args.input_file else default_input
-    test_targets = [args.test_target] if args.test_target else default_test
+    input_files = _flatten_cli_paths(args.input_file, default_input)
+    test_targets = _flatten_cli_paths(args.test_target, default_test)
     issue_file = args.issue_file
     if issue_file is None and args.target_dir:
         issue_file = get_project(args.project_id).default_issue_file
