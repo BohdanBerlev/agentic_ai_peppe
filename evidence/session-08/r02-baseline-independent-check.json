@@ -1,0 +1,35 @@
+{
+  "all_passed": false,
+  "passed_criteria_count": 2,
+  "total_criteria_count": 4,
+  "criteria": {
+    "C1_EXPORT_NOTE": {
+      "passed": true,
+      "errors": []
+    },
+    "C2_DISPLAY_API_PRESERVED": {
+      "passed": false,
+      "errors": [
+        "Q01: POST /api/quote differs from calculate_quote (extra keys: {'calculation_note'})",
+        "Q02: POST /api/quote differs from calculate_quote (extra keys: {'calculation_note'})",
+        "Q03: POST /api/quote differs from calculate_quote (extra keys: {'calculation_note'})",
+        "Q04: POST /api/quote differs from calculate_quote (extra keys: {'calculation_note'})",
+        "Q05: POST /api/quote differs from calculate_quote (extra keys: {'calculation_note'})"
+      ]
+    },
+    "C3_ERROR_HANDLING_PRESERVED": {
+      "passed": true,
+      "errors": []
+    },
+    "C4_AGENT_TEST_AND_PYTEST_GREEN": {
+      "passed": false,
+      "has_calculation_note_test": false,
+      "pytest_exit_code": 1,
+      "pytest_summary": "28 failed, 36 passed in 1.06s",
+      "errors": [
+        "Product test files do not contain an assertion for calculation_note and expected text.",
+        "Product pytest exited with code 1: 28 failed, 36 passed in 1.06s"
+      ]
+    }
+  }
+}
