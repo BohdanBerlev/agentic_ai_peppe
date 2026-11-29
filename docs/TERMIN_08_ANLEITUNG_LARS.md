@@ -61,3 +61,21 @@ git add evidence/session-08/
 git commit -m "evidence(session-08): add live Ollama traces and manifests for R-02-FNEW-1 and CR-02"
 git push origin main --tags
 ```
+
+---
+
+## Optional: Dual-Model-Pipeline von Lars (`agy-planner-35b` + `agy-coder-7b`)
+Neben `qwen3.5:9b` verwendet **Lars Boos** zusätzlich seine auf unsere Projektcases feingetunte lokale Dual-Model-Pipeline (`agy-planner-35b` für Planung/Review + `agy-coder-7b` für den `backend_agent`-Worker):
+
+```powershell
+$env:LLM_PROVIDER="ollama"
+$env:LLM_MODEL="agy-planner-35b"
+$env:LLM_WORKER_MODEL="agy-coder-7b"
+$env:LLM_BASE_URL="http://127.0.0.1:11434"
+$env:LLM_TEMPERATURE="0.0"
+$env:LLM_TIMEOUT_SECONDS="360"
+$env:LLM_NUM_CTX="16384"
+$env:LLM_WORKER_NUM_CTX="24576"
+$env:LLM_MAX_OUTPUT_TOKENS="4096"
+.\.venv\Scripts\python.exe scripts/run_t8_cr02_delivery.py
+```

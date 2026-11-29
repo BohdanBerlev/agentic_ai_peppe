@@ -177,7 +177,7 @@ def _parse_result(text: str, wp_id: str, tests_passed: bool, iterations: int, te
 
 def build_backend_graph(llm: Any | None = None):
     """Baut den autonomen LangGraph für den Backend Agent (ohne Human-in-the-Loop)."""
-    llm = llm or get_chat_model()
+    llm = llm or get_chat_model(role="worker")
 
     def load_context(state: BackendState) -> BackendState:
         try:
@@ -458,6 +458,37 @@ def _apply_surgical_edit(content: str, old: str, new: str, path: str) -> str:
             joined = "\n".join(merged)
             return joined.replace("\n", "\r\n") if use_crlf else joined
 
+        # Einrueckungs-normalisierter Fallback (strip) bei eindeutigem Treffer
+        old_stripped = [ln.strip() for ln in old_lines]
+        if any(old_stripped):
+            strip_matches: list[int] = []
+            for idx in range(len(src_lines) - win + 1):
+                if [ln.strip() for ln in src_lines[idx : idx + win]] == old_stripped:
+                    strip_matches.append(idx)
+            if len(strip_matches) == 1:
+                start_idx = strip_matches[0]
+                src_indent = ""
+                old_indent = ""
+                for s_ln, o_ln in zip(src_lines[start_idx : start_idx + win], old_lines):
+                    if s_ln.strip() and o_ln.strip():
+                        src_indent = s_ln[: len(s_ln) - len(s_ln.lstrip())]
+                        old_indent = o_ln[: len(o_ln) - len(o_ln.lstrip())]
+                        break
+                new_lines_raw = new_lf.strip("\n").split("\n")
+                adjusted_new: list[str] = []
+                for n_ln in new_lines_raw:
+                    if not n_ln.strip():
+                        adjusted_new.append("")
+                    elif old_indent and n_ln.startswith(old_indent):
+                        adjusted_new.append(src_indent + n_ln[len(old_indent) :])
+                    elif not old_indent and src_indent and not n_ln.startswith(src_indent):
+                        adjusted_new.append(src_indent + n_ln)
+                    else:
+                        adjusted_new.append(n_ln)
+                merged = src_lines[:start_idx] + adjusted_new + src_lines[start_idx + win :]
+                joined = "\n".join(merged)
+                return joined.replace("\n", "\r\n") if use_crlf else joined
+
     raise ValueError(f"Edit target snippet not found in '{path}': {old[:100]!r}")
 
 
@@ -467,6 +498,7 @@ def apply_backend_changes(
     authorized_files: list[str],
     current_files: dict[str, str],
     target_dir: str | Path | None = None,
+    edit_errors: list[str] | None = None,
 ) -> list[str]:
     """F-NEW-T8: Autorisierter Multi-File-Schreibzugriff fuer den Backend-Agenten.
 
@@ -498,20 +530,35 @@ def apply_backend_changes(
                 continue
             rel_path = _check_allowed(str(item.get("path", "")))
             base_text = buffers.get(rel_path, "")
+            item_modified = False
             if isinstance(item.get("replacements"), list):
                 for rep in item["replacements"]:
                     if isinstance(rep, dict) and "old" in rep and "new" in rep:
-                        base_text = _apply_surgical_edit(
-                            base_text, str(rep["old"]), str(rep["new"]), rel_path
-                        )
+                        try:
+                            base_text = _apply_surgical_edit(
+                                base_text, str(rep["old"]), str(rep["new"]), rel_path
+                            )
+                            item_modified = True
+                        except ValueError as exc:
+                            if edit_errors is None:
+                                raise
+                            edit_errors.append(str(exc))
             elif "old" in item and "new" in item:
-                base_text = _apply_surgical_edit(
-                    base_text, str(item["old"]), str(item["new"]), rel_path
-                )
+                try:
+                    base_text = _apply_surgical_edit(
+                        base_text, str(item["old"]), str(item["new"]), rel_path
+                    )
+                    item_modified = True
+                except ValueError as exc:
+                    if edit_errors is None:
+                        raise
+                    edit_errors.append(str(exc))
             elif isinstance(item.get("code"), str):
                 base_text = item["code"]
-            buffers[rel_path] = base_text
-            _mark_modified(rel_path)
+                item_modified = True
+            if item_modified:
+                buffers[rel_path] = base_text
+                _mark_modified(rel_path)
 
     if isinstance(files_field, list) and files_field:
         for entry in files_field:
@@ -530,6 +577,9 @@ def apply_backend_changes(
         primary = _check_allowed(authorized_files[0])
         buffers[primary] = parsed["code"]
         _mark_modified(primary)
+
+    if not modified and edit_errors:
+        raise ValueError("; ".join(edit_errors))
 
     for rel_path in modified:
         if target_dir:
@@ -588,6 +638,12 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         feedback_parts.append(
             f"\nPREVIOUS QA / TEST FEEDBACK (Attempt {attempt - 1}):\n{json.dumps(qa_rep, indent=2)}"
         )
+    if attempt > 1 and state.get("implementation"):
+        feedback_parts.append(
+            f"\nPREVIOUS IMPLEMENTATION ATTEMPT FEEDBACK (Attempt {attempt - 1}):\n"
+            f"{json.dumps(state['implementation'], indent=2)}\n"
+            "IMPORTANT: Copy 'old' snippets VERBATIM (1-3 exact lines) from Current Contents below!"
+        )
 
     full_spec = "\n\n".join(feedback_parts)
     tools_used = ["read_repository_text_file"]
@@ -618,7 +674,7 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
             except Exception:
                 pass
 
-    llm = state.get("_injected_llm") or get_chat_model(json_mode=True)
+    llm = state.get("_injected_llm") or get_chat_model(json_mode=True, role="worker")
 
     if len(authorized_files) == 1:
         system = SystemMessage(
@@ -656,7 +712,8 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
                 "Update all necessary files from the Authorized Editable Files list so that code, API, UI, "
                 "and tests stay 100% consistent. You may ONLY edit paths listed in Authorized Editable Files.\n"
                 "Prefer compact surgical 'edits' (exact 'old' snippet -> 'new' replacement) so your JSON response "
-                "never exceeds output token limits. To append a new test/function at the end of a file, use the last "
+                "never exceeds output token limits. Copy 'old' snippets VERBATIM (character-for-character, 1-3 lines) "
+                "from Current Contents; never paraphrase or invent lines in 'old'. To append a new test/function at the end of a file, use the last "
                 "few existing lines of that file in 'old' and include them plus the new function in 'new'.\n"
                 "Return ONLY a valid JSON object matching this schema:\n"
                 "{\n"
@@ -703,11 +760,13 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
             text = text[start : end + 1]
 
         parsed = _parse_backend_output(text)
+        edit_errors: list[str] = []
         modified_files = apply_backend_changes(
             parsed,
             authorized_files=authorized_files,
             current_files=current_files,
             target_dir=target_dir,
+            edit_errors=edit_errors,
         )
         if modified_files:
             tools_used.append("write_repository_text_file")
@@ -715,11 +774,15 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         status_str = parsed.get("status_str", "approved")
         if status_str not in ("approved", "changes_requested"):
             status_str = "approved"
+        if edit_errors:
+            status_str = "changes_requested"
 
         summary = parsed.get(
             "summary",
             f"Backend implemented changes for {', '.join(modified_files or [target_file])} (attempt {attempt}).",
         )
+        if edit_errors:
+            summary = f"{summary} | Partial edit warnings: {'; '.join(edit_errors)}"
         duration = time.perf_counter() - started
 
         if trace_file:
@@ -733,7 +796,7 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
                     "agent": "backend_agent",
                     "role": "backend_api_engineer",
                     "provider": settings.llm_provider if not state.get("_injected_llm") else "injected",
-                    "model": settings.llm_model if not state.get("_injected_llm") else getattr(llm, "model", "mock"),
+                    "model": getattr(llm, "model", settings.llm_model) if not state.get("_injected_llm") else getattr(llm, "model", "mock"),
                     "status": "success",
                     "result_status": status_str,
                     "tools": tools_used,
@@ -772,7 +835,7 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
                         "agent": "backend_agent",
                         "role": "backend_api_engineer",
                         "provider": settings.llm_provider if not state.get("_injected_llm") else "injected",
-                        "model": settings.llm_model if not state.get("_injected_llm") else getattr(llm, "model", "mock"),
+                        "model": getattr(llm, "model", settings.llm_model) if not state.get("_injected_llm") else getattr(llm, "model", "mock"),
                         "status": "error",
                         "result_status": "changes_requested",
                         "tools": tools_used,

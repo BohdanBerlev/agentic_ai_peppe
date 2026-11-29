@@ -1,0 +1,15 @@
+diff --git a/test_quotation.py b/test_quotation.py
+index b8a385d..f585953 100644
+--- a/test_quotation.py
++++ b/test_quotation.py
+@@ -67,6 +67,10 @@ def test_export_consistency(case_id):
+     # Check payload builder consistency
+     payload = build_export_payload(result)
+     assert payload == result, f"Payload builder mismatch for {case_id}"
++    
++    # Verify calculation_note is present in export
++    assert "calculation_note" in payload
++    assert payload["calculation_note"] == "Net amounts; shipping shown separately."
+ 
+ 
+ if __name__ == "__main__":

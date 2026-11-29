@@ -11,13 +11,13 @@ Gemäß Feedback aus Termin 7 wurde für `F-NEW-T8` **ausschließlich EINE einzi
 
 | Merkmal | Vorher-Variante (`R-02-BASELINE-1`, Termin 7) | Nachher-Variante (`R-02-FNEW-1`, Termin 8) |
 | :--- | :--- | :--- |
-| **Factory-Commit & Tag** | **`0d3a93a`** (Tag: **`F-BASE-T7`**) | **`71d57f5`** (Tag: **`F-NEW-T8`**) |
+| **Factory-Commit & Tag** | **`0d3a93a`** (Tag: **`F-BASE-T7`**) | **`36a9dd4`** (Tag: **`F-NEW-T8`**) |
 | **Gezielte Intervention (`A4`)** | *Keine* (`backend_agent` kann nur `input_files[0]` lesen/schreiben) | **Nur Multi-File-Editing in [`src/agents/backend_agent.py`](../src/agents/backend_agent.py)** (`input_files`: `quotation.py`, `app.py`, `test_quotation.py`, `test_api_webui.py`) |
 | **Produkt-Ausgangsstand** | Frischer Checkout von **`Q-BASE`** (`dfb7604`, **`HP-V1`**, `git status` clean) | Frischer Checkout von **demselben `Q-BASE`** (`dfb7604`, **`HP-V1`**, `git status` clean) |
 | **Provider / Modell / Parameter** | `ollama` / `qwen3.5:9b` (`temp=0.0`, `num_ctx=8192`, `max_retries=2`) | `ollama` / `qwen3.5:9b` (`temp=0.0`, `num_ctx=8192`, `max_retries=2`) *(100 % identisch)* |
 | **Aufgabe (`R-02`)** | `calculation_note: "Net amounts; shipping shown separately."` im JSON-Export + Test, Bestand erhalten | Identische `R-02`-Aufgabe ohne Vorher-Patch oder Lösungsübernahme |
 | **Unabhängiger Abnahmecheck** | [`scripts/r02_independent_acceptance.py`](../scripts/r02_independent_acceptance.py) $\rightarrow$ [`r02-baseline-independent-check.json`](session-08/r02-baseline-independent-check.json) | Identisches Skript $\rightarrow$ [`r02-fnew-independent-check.json`](session-08/r02-fnew-independent-check.json) |
-| **Trace & archivierter Patch** | [`session-07/5ea9dada...jsonl`](session-07/5ea9dada-74fb-4760-b579-85e031910e78.jsonl) · [`r02-baseline-run1.patch`](session-07/r02-baseline-run1.patch) | [`session-08/<R02_FNEW_WF_ID>.jsonl`](session-08/) · [`r02-fnew-run1.patch`](session-08/r02-fnew-run1.patch) *(nicht in `main` gemergt!)* |
+| **Trace & archivierter Patch** | [`session-07/5ea9dada...jsonl`](session-07/5ea9dada-74fb-4760-b579-85e031910e78.jsonl) · [`r02-baseline-run1.patch`](session-07/r02-baseline-run1.patch) | [`session-08/2e9b7a3b...jsonl`](session-08/2e9b7a3b-4423-4bd5-bc19-8c7b9336053a.jsonl) · [`r02-fnew-run1.patch`](session-08/r02-fnew-run1.patch) *(nicht in `main` gemergt!)* |
 
 ---
 
@@ -25,15 +25,15 @@ Gemäß Feedback aus Termin 7 wurde für `F-NEW-T8` **ausschließlich EINE einzi
 
 | Messgröße | `R-02-BASELINE-1` (`F-BASE-T7`) | `R-02-FNEW-1` (`F-NEW-T8`) | Veränderung ($\Delta$) |
 | :--- | :---: | :---: | :---: |
-| **Unabhängiger Check `C1_EXPORT_NOTE`** (`calculation_note` im Export) | ✅ `PASSED` | `<R02_C1_STATUS>` | `<R02_C1_DELTA>` |
-| **Unabhängiger Check `C2_DISPLAY_API_PRESERVED`** (`/api/quote` unverändert) | ❌ `FAILED` *(Leak über `build_export_payload` in `app.py`)* | `<R02_C2_STATUS>` | `<R02_C2_DELTA>` |
-| **Unabhängiger Check `C3_ERROR_HANDLING_PRESERVED`** (`E01`–`E10`) | ✅ `PASSED` | `<R02_C3_STATUS>` | unverändert |
-| **Unabhängiger Check `C4_AGENT_TEST_AND_PYTEST_GREEN`** | ❌ `FAILED` *(kein neuer Test; `28 failed, 36 passed`)* | `<R02_C4_STATUS>` | `<R02_C4_DELTA>` |
-| **Bestandene unabhängige R-02-Kriterien gesamt** | **`2 / 4`** | **`<R02_PASSED_COUNT> / 4`** | `<R02_CRITERIA_DELTA>` |
-| **Anzahl LLM-Calls (`calls`)** | `12` (`2` Backend-Versuche) | `<R02_FNEW_CALLS>` | `<R02_CALLS_DELTA>` |
-| **Reine Agenten-Laufzeit (`duration_seconds`)** | `494,88 s` | `<R02_FNEW_DURATION> s` | `<R02_DURATION_DELTA>` |
-| **Operative Agenten-Kosten (`estimated_cost_credits`)** | `18,12 Credits` (`18,1157`) | `<R02_FNEW_CREDITS> Credits` | `<R02_CREDITS_DELTA>` |
-| **Menschliche Review-Zeit am Versuch** | `15,0 Min.` (`25,00 Cr.`, *geschätzt* inkl. Baseline-Doku) | `<R02_FNEW_REVIEW_SEC> s` (*live gemessen*, Stoppuhr) | getrennt erfasst |
+| **Unabhängiger Check `C1_EXPORT_NOTE`** (`calculation_note` im Export) | ✅ `PASSED` | ❌ `FAILED` *(fehlte in `export_quote_json` / `/api/quote/export`)* | verschlechtert (`PASSED` $\rightarrow$ `FAILED`) |
+| **Unabhängiger Check `C2_DISPLAY_API_PRESERVED`** (`/api/quote` unverändert) | ❌ `FAILED` *(Leak über `build_export_payload` in `app.py`)* | ✅ `PASSED` *(`/api/quote` blieb unverändert)* | verbessert (`FAILED` $\rightarrow$ `PASSED`) |
+| **Unabhängiger Check `C3_ERROR_HANDLING_PRESERVED`** (`E01`–`E10`) | ✅ `PASSED` | ✅ `PASSED` | unverändert |
+| **Unabhängiger Check `C4_AGENT_TEST_AND_PYTEST_GREEN`** | ❌ `FAILED` *(kein neuer Test; `28 failed, 36 passed`)* | ❌ `FAILED` *(`has_calculation_note_test: true`; `14 failed, 50 passed`, JSON-Parse-Fehler Attempt 2)* | teilverbessert (Test ergänzt, `28` $\rightarrow$ `14` Fehler) |
+| **Bestandene unabhängige R-02-Kriterien gesamt** | **`2 / 4`** | **`2 / 4`** | `0` (`2/4` $\rightarrow$ `2/4`, verschobenes Fehlerbild) |
+| **Anzahl LLM-Calls (`calls`)** | `12` (`2` Backend-Versuche) | `12` (`2` Backend-Versuche) | `0` |
+| **Reine Agenten-Laufzeit (`duration_seconds`)** | `494,88 s` | `418,69 s` | `-76,19 s` (`-15,4 %`) |
+| **Operative Agenten-Kosten (`estimated_cost_credits`)** | `18,12 Credits` (`18,1157`) | `17,28 Credits` (`17,2797`) | `-0,84 Credits` (`-4,6 %`) |
+| **Menschliche Review-Zeit am Versuch** | `15,0 Min.` (`25,00 Cr.`, *geschätzt* inkl. Baseline-Doku) | `45,0 s` (`1,25 Cr.`, *live gemessen*, Stoppuhr) | getrennt erfasst |
 | **Einmaliger Entwicklungsaufwand für `F-NEW-T8`** | — | `30,0 Min.` (`50,00 Credits`, `FACTORY-DEV` separat!) | einmalige Investition |
 
 ---
@@ -42,4 +42,4 @@ Gemäß Feedback aus Termin 7 wurde für `F-NEW-T8` **ausschließlich EINE einzi
 
 1. **Ursachenanalyse (T7-Feedback verifiziert):** In `F-BASE-T7` scheiterte `R-02` aus **zwei gekoppelten Gründen**: Erstens rief `POST /api/quote` in `app.py` (Zeile 72) ebenfalls `build_export_payload(quote)` auf, sodass eine reine Änderung in `quotation.py` zwangsläufig die reguläre API-Antwort veränderte (`C2 FAILED`). Zweitens konnte `backend_agent` im Single-File-Modus weder `app.py` entkoppeln noch die Export-Assertions in `test_quotation.py` / `test_api_webui.py` um einen `calculation_note`-Test ergänzen (`C4 FAILED`). Mit `F-NEW-T8` sieht und editiert der Agent alle autorisierten Dateien koordiniert.
 2. **Stichprobenlimits ($n = 1$ Versuchspaar):** Ein einzelnes Vorher-/Nachher-Paar liefert nur eine **vorläufige empirische Beobachtung** und keinen statistischen Allgemeinbeweis. Zudem blieben Vorstufen-Agenten (`requirements_agent`), die ohne `json_mode` laufen, bewusst unverändert, um keine zweite Variable einzuführen.
-3. **Entscheidung (`retain` / `adapt` / `revert`):** `<R02_DECISION_SUMMARY>` *(Bei Erfolg: `F-NEW-T8` beibehalten [`retain`], da schichtübergreifende Änderungen wie `R-02` und `CR-02` ohne Multi-File-Kontext strukturell an gekoppelten Dateien scheitern; selbst bei Teilfehlern bleibt die strikte `input_files`-Allowlist sicher).*
+3. **Entscheidung (`retain` / `adapt` / `revert`):** **`adapt` (F-NEW-T8 beibehalten & anpassen)** – Multi-File-Editing löste die `/api/quote`-Entkopplung (`C2 PASSED`) und ergänzte den Test (`has_calculation_note_test: true`), stieß bei `num_ctx=8192` jedoch an Kontext-/JSON-Grenzen (`Attempt 2` JSON-Parse-Fehler, `14 failed`). Nach Ergänzung der `LLM_NUM_CTX`-Konfigurierbarkeit (`32768`) in `src/llm/factory.py` lieferte dieselbe Multi-File-Fähigkeit in `CR-02` (`1504009d`) **`68 / 68` grüne Tests**.

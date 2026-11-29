@@ -1,0 +1,34 @@
+{
+  "all_passed": false,
+  "passed_criteria_count": 2,
+  "total_criteria_count": 4,
+  "criteria": {
+    "C1_EXPORT_NOTE": {
+      "passed": false,
+      "errors": [
+        "Q01: export_quote_json missing/wrong calculation_note: None",
+        "Q01: POST /api/quote/export missing/wrong calculation_note",
+        "Q02: export_quote_json missing/wrong calculation_note: None",
+        "Q02: POST /api/quote/export missing/wrong calculation_note",
+        "Q03: export_quote_json missing/wrong calculation_note: None"
+      ]
+    },
+    "C2_DISPLAY_API_PRESERVED": {
+      "passed": true,
+      "errors": []
+    },
+    "C3_ERROR_HANDLING_PRESERVED": {
+      "passed": true,
+      "errors": []
+    },
+    "C4_AGENT_TEST_AND_PYTEST_GREEN": {
+      "passed": false,
+      "has_calculation_note_test": true,
+      "pytest_exit_code": 1,
+      "pytest_summary": "14 failed, 50 passed in 0.66s",
+      "errors": [
+        "Product pytest exited with code 1: 14 failed, 50 passed in 0.66s"
+      ]
+    }
+  }
+}

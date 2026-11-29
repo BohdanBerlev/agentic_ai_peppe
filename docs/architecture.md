@@ -56,6 +56,6 @@ flowchart TD
 
 - Alle Agenten nutzen ausschließlich `src/llm/factory.py`.
 - Unterstützte Provider per `.env`:
-  - `ollama` (lokal, z. B. `qwen3:4b`)
+  - `ollama` (lokal, z. B. `qwen3:4b`, `qwen3.5:9b` sowie von **Lars Boos** zusätzlich auf unsere Projektcases feingetunte Dual-Model-Pipeline: **`agy-planner-35b`** [Basis `qwen3.5:35b`, `num_ctx=16384`, Planner/Review für PO, PM, AE, SA, QA, Security, Integration] + **`agy-coder-7b`** [Basis `qwen2.5-coder:7b`, `num_ctx=24576`, Worker/Code-Synthese im `backend_agent`] zur gezielten Trennung von Planung/Review und Code-Generierung)
   - `openai_compatible` (vorgesehen für HAW ICC)
   - `google` (`gemini-3.8-flash` über `langchain-google-genai`, deklariert in `requirements.txt`): Wird von David genutzt, da nach Laptop-Wechsel (HP Envy x360) lokale Modelle hardwareseitig nicht lauffähig sind und der HAW-ICC-Endpunkt noch nicht freigeschaltet wurde.

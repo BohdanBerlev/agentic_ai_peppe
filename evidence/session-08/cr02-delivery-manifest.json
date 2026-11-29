@@ -1,0 +1,25 @@
+{
+  "task_id": "CR-02",
+  "rule_version": "HP-V2",
+  "workflow_id": "1504009d-3cc5-45e8-930e-bde28d3df30c",
+  "run_id": "1ab8e8b2-acae-41da-b5db-1a39ccda31a0",
+  "trace_file": "evidence/session-08/1504009d-3cc5-45e8-930e-bde28d3df30c.jsonl",
+  "input_product_commit": "7394deb",
+  "output_product_commit": "d0bebf8",
+  "release_tag": "HP-V2-v1.0",
+  "provider": "ollama",
+  "model": "qwen3.5:9b",
+  "num_ctx": 32768,
+  "calls": 16,
+  "duration_seconds": 402.8078,
+  "estimated_cost_credits": 21.6004,
+  "pytest_summary": "68 passed in 0.52s",
+  "reviewed_by": "Lars Boos",
+  "decision": "approved",
+  "human_review_seconds_measured": 90.0,
+  "reviewed_warnings": [
+    "Geprueft & freigegeben (68/68 HP-V2 Tests gruen, Diff auf quotation.py/app.py/static/index.html verifiziert): architecture (changes_requested): Code structure is solid with clear separation of concerns, but requires improvements in performance (catalog caching), dead code removal, and enhanced type safety.",
+    "Geprueft & freigegeben (68/68 HP-V2 Tests gruen, Diff auf quotation.py/app.py/static/index.html verifiziert): qa_security (changes_requested): Test suite passed but lacks critical coverage for identified risks: missing validation tests for invalid/missing prices, negative quantities, and unknown SKU inputs. Performance re",
+    "Geprueft & freigegeben (68/68 HP-V2 Tests gruen, Diff auf quotation.py/app.py/static/index.html verifiziert): security_audit (changes_requested): Security audit identified critical risks including potential injection via unvalidated JSON catalog loading, missing input validation for item prices and quantities (allowing negat"
+  ]
+}

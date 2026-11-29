@@ -418,7 +418,7 @@ def build_pipeline_graph(
         qa_rep = state.get("qa_security_report") or {}
         attempts = int(state.get("impl_attempts", 1))
         max_retries = int(state.get("max_impl_retries", 3))
-        if qa_rep.get("status_str") == "changes_requested" and attempts < max_retries:
+        if (qa_rep.get("status_str") == "changes_requested" or product_tests_failed(qa_rep)) and attempts < max_retries:
             return "backend_implementation"
         return "human_gate"
 

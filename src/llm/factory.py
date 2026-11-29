@@ -55,6 +55,7 @@ def get_chat_model(
     *,
     reasoning: bool | None = None,
     json_mode: bool = False,
+    role: str | None = None,
 ) -> Any:
     """Return the configured LangChain chat-model abstraction.
 
@@ -67,12 +68,22 @@ def get_chat_model(
     settings = settings or get_settings()
 
     if settings.llm_provider == "ollama":
+        if role == "worker" and os.getenv("LLM_WORKER_MODEL"):
+            model_name = os.getenv("LLM_WORKER_MODEL", settings.llm_model)
+            num_ctx = int(os.getenv("LLM_WORKER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
+        elif os.getenv("LLM_PLANNER_MODEL"):
+            model_name = os.getenv("LLM_PLANNER_MODEL", settings.llm_model)
+            num_ctx = int(os.getenv("LLM_PLANNER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
+        else:
+            model_name = settings.llm_model
+            num_ctx = int(os.getenv("LLM_NUM_CTX", "8192"))
+
         return ChatOllama(
-            model=settings.llm_model,
+            model=model_name,
             base_url=settings.llm_base_url,
             temperature=settings.llm_temperature,
             client_kwargs={"timeout": settings.llm_timeout_seconds},
-            num_ctx=8192,
+            num_ctx=num_ctx,
             num_predict=settings.llm_max_output_tokens,
             reasoning=False if json_mode and reasoning is None else reasoning,
             format="json" if json_mode else None,

@@ -1,0 +1,73 @@
+{
+  "experiment_id": "R-02-FNEW-1",
+  "session": "session-08",
+  "f_new_tag": "F-NEW-T8",
+  "f_new_commit": "36a9dd44278286d1518aa163721b3c54ba45118f",
+  "q_base_tag": "Q-BASE",
+  "q_base_commit": "dfb7604ed71ca06e4a6549d86fe726638643b36a",
+  "isolated_git_status_before": "clean",
+  "merged_into_customer_candidate": false,
+  "provider": "ollama",
+  "model": "qwen3.5:9b",
+  "settings": {
+    "temperature": 0.0,
+    "num_ctx": 8192,
+    "max_output_tokens": 3072,
+    "max_impl_retries": 2,
+    "full_company_mode": true
+  },
+  "intervention": "F-NEW-T8: Single intervention - Authorized Multi-File Editing in backend_agent",
+  "workflow_id": "2e9b7a3b-4423-4bd5-bc19-8c7b9336053a",
+  "run_id": "ef849f69-2d4d-4e38-a752-69d58548a05f",
+  "trace_file": "evidence/session-08/2e9b7a3b-4423-4bd5-bc19-8c7b9336053a.jsonl",
+  "patch_file": "evidence/session-08/r02-fnew-run1.patch",
+  "independent_check_file": "evidence/session-08/r02-fnew-independent-check.json",
+  "status": "invalid_output",
+  "calls": 12,
+  "duration_seconds": 418.6892,
+  "estimated_cost_credits": 17.2797,
+  "independent_acceptance": {
+    "all_passed": false,
+    "passed_criteria_count": 2,
+    "total_criteria_count": 4,
+    "criteria": {
+      "C1_EXPORT_NOTE": {
+        "passed": false,
+        "errors": [
+          "Q01: export_quote_json missing/wrong calculation_note: None",
+          "Q01: POST /api/quote/export missing/wrong calculation_note",
+          "Q02: export_quote_json missing/wrong calculation_note: None",
+          "Q02: POST /api/quote/export missing/wrong calculation_note",
+          "Q03: export_quote_json missing/wrong calculation_note: None"
+        ]
+      },
+      "C2_DISPLAY_API_PRESERVED": {
+        "passed": true,
+        "errors": []
+      },
+      "C3_ERROR_HANDLING_PRESERVED": {
+        "passed": true,
+        "errors": []
+      },
+      "C4_AGENT_TEST_AND_PYTEST_GREEN": {
+        "passed": false,
+        "has_calculation_note_test": true,
+        "pytest_exit_code": 1,
+        "pytest_summary": "14 failed, 50 passed in 0.66s",
+        "errors": [
+          "Product pytest exited with code 1: 14 failed, 50 passed in 0.66s"
+        ]
+      }
+    }
+  },
+  "human_review_seconds_measured": 45.0,
+  "human_decision": "changes_requested",
+  "reviewed_by": "Lars Boos",
+  "reviewed_warnings": [
+    "Bestaetigt & changes_requested wegen: project_plan (unparseable): Parsing error: Expecting value: line 1 column 1 (char 0) | Raw:",
+    "Bestaetigt & changes_requested wegen: architecture (changes_requested): Code structure is solid with good separation of concerns, but requires cleanup of unused imports, input validation gaps, and documentation improvements.",
+    "Bestaetigt & changes_requested wegen: implementation (changes_requested): Backend agent error on attempt 2: Unterminated string starting at: line 10 column 14 (char 5103)",
+    "Bestaetigt & changes_requested wegen: qa_security (changes_requested): Test suite failed due to missing 'calculation_note' field in export payload, indicating incomplete implementation or test expectation mismatch. Code requires cleanup of unused impo",
+    "Bestaetigt & changes_requested wegen: security_audit (changes_requested): Security audit identified critical input validation gaps, potential for arbitrary code execution via unvalidated JSON imports, and hardcoded file paths that could lead to path trav"
+  ]
+}

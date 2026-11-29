@@ -8,7 +8,7 @@ Agenten, mit klaren Rollen und messbaren Kosten.
 ## Team
 
 - **Mehrose Farooq** ([@Vanitas50](https://github.com/Vanitas50)) – Managing Director, Product Owner
-- **Lars Boos** ([@Lbo114](https://github.com/Lbo114)) – Project Manager, QA & Test, AI Safety & Security
+- **Lars Boos** ([@Lbo114](https://github.com/Lbo114)) – Project Manager, QA & Test, AI Safety & Security *(betreibt lokal Ollama mit `qwen3.5:9b` sowie den auf Projektcases feingetunten Modellen `agy-planner-35b` [Planner] und `agy-coder-7b` [Worker])*
 - **Maxim Bers** ([@Valik71186](https://github.com/Valik71186)) – Backend/API, Data & RAG, DevOps, Cost & Observability
 - **David Pisarkiewicz** ([@DavidPisark](https://github.com/DavidPisark)) – Software Architect, Agent Engineer, Integration
 
