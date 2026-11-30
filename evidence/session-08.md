@@ -24,10 +24,10 @@ Referenz: [`docs/Review/Feedback_Session_07_Team_3.md`](../docs/Review/Feedback_
 | :--- | :--- | :--- | :--- | :--- |
 | **Produkt 01 (Nordwerk)** | `DavidPisark/Nordwerk-Industrie-Service-Website` (`main`) | `d140f26` | **`d140f26`** (`T6-NORDWERK-FROZEN`) | ✅ Unverändert & separat startbar (`B5`) |
 | **Produkt 02 Historisch (`HP-V1`)** | `Vanitas50/client-02-quotation` (Tag `Q-BASE`) | `2dfb7ae` | **`dfb7604`** (Tag: **`Q-BASE`**) | ✅ Eingefrorener T7-Stand (`64 passed` unter `HP-V1`) |
-| **Produkt 02 Release (`HP-V2`, `CR-02`)** | `Vanitas50/client-02-quotation` (`main`) | `7394deb` (`issue_cr02.md` & `HP-V2`-Tests) | **`d0bebf8`** (Tag: **`HP-V2-v1.0`**) | ✅ `68 passed`, frischer Checkout ohne Factory geprüft |
+| **Produkt 02 Release (`HP-V2`, `CR-02`)** | `Vanitas50/client-02-quotation` (`main`) | `7394deb` (`issue_cr02.md` & `HP-V2`-Tests) | **`d0bebf8`** Code / **`7c225e5`** Handover (Tag: **`HP-V2-v1.0`**) | ✅ `68 passed`, frischer Checkout ohne Factory geprüft |
 | **Isolierter Fehlerstand (aus T7)** | `Vanitas50/client-02-quotation` (`t7-fault-injection-q03`) | `d0b16d5` | `e91db5c` *(nicht in `main`!)* | ⛔ Isolierter Negativ-Nachweis |
 | **Factory-Baseline (`F-BASE-T7`)** | `BohdanBerlev/agentic_ai_peppe` | `dde1ea1` | **`0d3a93a`** (Tag: **`F-BASE-T7`**) | ✅ Basis vor T8-Intervention |
-| **Factory-Verbesserung (`F-NEW-T8`)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `6e6429d` | **`36a9dd4`** (Tag: **`F-NEW-T8`** + `LLM_NUM_CTX`) | ✅ `test_factory_fnew_t8.py` (`3 passed`) |
+| **Factory-Verbesserung (`F-NEW-T8`)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `6e6429d` | **`723a7a4`** (Tag **`F-NEW-T8`** auf `36a9dd4` + Dual-Model/Gate/Evidence) | ✅ `15 passed` (`test_factory_fnew_t8.py` + `test_backend_agent.py`) |
 | **Isoliertes `R-02`-Experiment (T8)** | Temp-Klon von `Q-BASE` (`dfb7604`) | `dfb7604` (`HP-V1`) | Patch [`r02-fnew-run1.patch`](session-08/r02-fnew-run1.patch) *(nicht in Kundenrelease!)* | 🧪 Isolierter Vergleichslauf |
 
 ---
@@ -47,7 +47,7 @@ Referenz: [`docs/Review/Feedback_Session_07_Team_3.md`](../docs/Review/Feedback_
 - **Regressions-, Frisch-Checkout- & Manueller Mehrpositions-Review (`B2`–`B4`, `D1`):**
   - **Automatisierte Suite (`python -m pytest -v`):** **`68 passed`** (alle `Q01`–`Q14` mit unveränderten Positions-/Rabattwerten und neuen `HP-V2`-Summen, `Q06`/`Q10`/`Q11`-Grenztests, alle `E01`–`E10` Zurückweisungen, UI- & Export-Konsistenz).
   - **Frischer Checkout ohne Factory (`B4`):** Separater `git clone` von Tag `HP-V2-v1.0` außerhalb der Factory $\rightarrow$ `68 passed`.
-  - **Menschlicher UI- & Export-Review (`B3`, `D1`):** Prüfer: `Lars Boos` am `2026-11-29` (gemessene Gate-Review-Zeit: `90,0 s`, `review_time_source="measured"`). Die automatisierten UI-/API-/Export-Tests für **`Q12`** (`HP-BOX × 50` + `HP-TAPE × 10`) sowie alle `Q01`–`Q14` und `E01`–`E10` (`test_api_webui.py` & `test_quotation.py`) sind `68 passed`; `Q12` (`goods_net_cents: 15875`, `shipping_cents: 1500`, `total_cents: 17375`, `rule_version: "HP-V2"`) wird abschließend im Browser über `uvicorn` geprüft. Geprüfte Vorstufen-Warnungen sind explizit im `human_approval_event` (`reviewed_warnings`) dokumentiert.
+  - **Menschlicher UI- & Export-Review (`B3`, `D1`):** Prüfer: `Lars Boos` am `2026-11-30` (gemessene Gate-Review-Zeit: `90,0 s`, `review_time_source="measured"`). Die automatisierten UI-/API-/Export-Tests (`68 passed`) sowie der abgeschlossene Live-`uvicorn`-Check für **`Q12`** (`HP-BOX × 50` + `HP-TAPE × 10`) liefern über UI (`GET /`), `POST /api/quote` und `POST /api/quote/export` (`hansepack-angebot-HP-V2.json`) übereinstimmend `goods_net_cents: 15875`, `shipping_cents: 1500`, `total_cents: 17375`, `rule_version: "HP-V2"` sowie den Nettohinweis. Geprüfte Vorstufen-Warnungen sind explizit im `human_approval_event` (`reviewed_warnings`) dokumentiert.
 
 ---
 
