@@ -923,6 +923,7 @@ def run_feature_pipeline(
                 workflow_id=workflow_id,
                 llm=llm,
                 trace_file=custom_trace,
+                budget_date=time.strftime("%Y-%m-%d"),
             )
             cost_rep_dict = cost_obj.model_dump()
         except ValueError:
@@ -941,6 +942,23 @@ def run_feature_pipeline(
         )
         trace_record["cost_report"] = cost_rep_dict
         trace_record["documentation_report"] = doc_obj.model_dump()
+
+    autobook = os.getenv("COST_LEDGER_AUTOBOOK", "1").strip().lower() not in ("0", "false", "no")
+    trace_path = Path(custom_trace).resolve()
+    evidence_root = (REPO_ROOT / "evidence").resolve()
+    if autobook and trace_path.is_file() and evidence_root in trace_path.parents:
+        try:
+            from src.observability.cost_ledger import book_workflows, budget_status
+            booked = book_workflows([trace_path])
+            status = budget_status(time.strftime("%Y-%m-%d"))
+            trace_record["ledger"] = {
+                "booked_workflows": [b.workflow_id for b in booked],
+                "booked_credits": round(sum(b.credits for b in booked), 4),
+                "budget": status.as_dict(),
+            }
+            _progress(f"Kosten gebucht ({len(booked)} Lauf/Läufe). {status.message()}")
+        except Exception as exc:  # Buchung darf die Pipeline nie abbrechen
+            _progress(f"Kostenbuchung fehlgeschlagen: {exc}")
 
     return trace_record
 

@@ -15,6 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 from src.llm.factory import get_chat_model
 from src.observability.tracing import append_trace, usage_from_message, estimate_cost_credits
+from src.observability.cost_ledger import budget_status
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,6 +34,8 @@ class CostReport(BaseModel):
     total_duration_seconds: float = 0.0
     summary: str
     insights: List[CostInsight] = Field(default_factory=list)
+    budget: dict[str, Any] | None = None
+    budget_message: str | None = None
 
 
 class CostState(TypedDict, total=False):
@@ -220,11 +223,24 @@ def run_cost_analysis(
     workflow_id: str | None = None,
     llm: Any | None = None,
     trace_file: str | None = None,
+    budget_date: str | None = None,
 ) -> CostReport:
     run_id = str(uuid.uuid4())
     actual_workflow_id = workflow_id or run_id
     started = time.perf_counter()
     graph = build_cost_graph(llm=llm)
+
+    status = None
+    if budget_date:
+        try:
+            status = budget_status(budget_date)
+        except Exception:
+            status = None
+    if status is not None:
+        user_query = (
+            f"{user_query}\n\nBudget-Plan (deterministisch, nicht ändern): "
+            f"{status.message()}. Bewerte den Lauf auch gegen diesen Plan."
+        )
 
     state = graph.invoke({
         "log_file_path": log_directory,
@@ -264,6 +280,9 @@ def run_cost_analysis(
     raw = dict(state["result"])
     input_tokens, output_tokens = raw.pop("_usage", (None, None))
     result = CostReport.model_validate(raw)
+    if status is not None:
+        result.budget = status.as_dict()
+        result.budget_message = status.message()
 
     append_trace(
         {

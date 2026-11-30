@@ -1,0 +1,6 @@
+# Plan aus Termin 6 (evidence/session-06.md, Abschnitt 5.3). Credits, keine Euro.
+project: client-02
+sessions:
+  session-06: {from: "2026-11-15", to: "2026-11-19", plan_credits: 279.42}
+  session-07: {from: "2026-11-20", to: "2026-11-28", plan_credits: 300.00}
+  session-08: {from: "2026-11-29", to: "2026-12-06", plan_credits: 200.00}
