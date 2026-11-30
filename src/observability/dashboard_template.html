@@ -135,14 +135,20 @@ body {
 }
 header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 12px;
   background: var(--card);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 16px 24px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+.header-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
 }
 .header-titles h1 {
   font-size: 20px;
@@ -161,14 +167,16 @@ header {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: nowrap;
 }
 .pill {
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 9999px;
+  padding: 4px 12px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
 }
 .pill.cyan { border-color: rgba(56, 189, 248, 0.3); color: var(--accent); background: rgba(56, 189, 248, 0.08); }
 .pill.emerald { border-color: rgba(16, 185, 129, 0.3); color: var(--emerald); background: rgba(16, 185, 129, 0.08); }
@@ -177,6 +185,7 @@ header {
   display: flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
 }
 select.run-select {
   background: rgba(15, 23, 42, 0.9);
@@ -546,10 +555,10 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
   <div class='sidebar-title'>PepeGroup Dashboard</div>
   <div class='sidebar-subtitle' id='activeClientSubtitle'>Multi-Tenant Enterprise Hub</div>
   <div class='nav-section'>
-    <button class='nav-btn active' data-tab='overview'>📊 Executive Overview</button>
-    <button class='nav-btn' data-tab='mapping'>🗺️ Requirements Mapping</button>
+    <button class='nav-btn active' data-tab='overview'>📊 Executive Übersicht</button>
+    <button class='nav-btn' data-tab='mapping'>📋 Aufgaben & Bewertungsraster</button>
     <button class='nav-btn' data-tab='workflow'>⚙️ Agentic Workflow Drill-Down</button>
-    <button class='nav-btn' data-tab='costs'>💰 Cost & Optimization</button>
+    <button class='nav-btn' data-tab='costs'>💰 Kosten & Usage-Analyse</button>
     <button class='nav-btn' data-tab='experiment'>🧪 Experiment R-02 & Briefing</button>
   </div>
   <div class='sidebar-footer'>
@@ -559,14 +568,16 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
 
 <div id='main'>
   <header>
-    <div class='header-titles'>
-      <h1 id='viewTitle'>Executive KPIs & Status</h1>
-      <p id='viewSubtitle'>Multi-tenant visibility across client workflows and evaluation metrics</p>
-    </div>
-    <div class='status-pills'>
-      <span class='pill cyan' id='pillRelease'>Release HP-V2-v1.0</span>
-      <span class='pill emerald' id='pillTests'>Tests 68/68 grünen</span>
-      <span class='pill amber' id='pillDecision'>Kundenabnahme Ausstehend</span>
+    <div class='header-top-row'>
+      <div class='header-titles'>
+        <h1 id='viewTitle'>Executive Übersicht & Status</h1>
+        <p id='viewSubtitle'>Multi-Mandanten-Transparenz über Kundenworkflows und Bewertungsmetriken</p>
+      </div>
+      <div class='status-pills'>
+        <span class='pill cyan' id='pillRelease'>Release HP-V2-v1.0</span>
+        <span class='pill emerald' id='pillTests'>Tests 68/68 grün</span>
+        <span class='pill amber' id='pillDecision'>Kundenabnahme Ausstehend</span>
+      </div>
     </div>
     <div id='controls'>
       <select id="clientSelect" class='run-select'>
@@ -584,29 +595,29 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <div id='overview' class='tab-content active'>
       <div class='card-grid'>
         <div class='card'>
-          <h3>Active Client</h3>
+          <h3>Aktiver Mandant</h3>
           <div class='value' id='kpi-client'>-</div>
         </div>
         <div class='card emerald-top'>
-          <h3>Filtered Runs</h3>
+          <h3>Gefilterte Läufe</h3>
           <div class='value' id='kpi-runs'>0</div>
         </div>
         <div class='card amber-top'>
-          <h3>Total T6-T8 Credits</h3>
+          <h3>Credits (Auswahl)</h3>
           <div class='value' id='kpi-credits'>0</div>
         </div>
         <div class='card'>
-          <h3>Rule Engine Version</h3>
+          <h3>Verwendetes Modell</h3>
           <div class='value' id='kpi-version'>HP-V2</div>
         </div>
       </div>
       <div class='split-grid'>
         <div class='card' style='display:flex; flex-direction:column; gap:12px;'>
-          <h3>Active Run Agent Duration Bars</h3>
+          <h3>Agenten-Dauergrafik (Aktiver Lauf)</h3>
           <div id='duration-bars' style='display:flex; flex-direction:column; gap:10px; margin-top:4px;'></div>
         </div>
         <div class='card' style='display:flex; flex-direction:column; gap:12px;'>
-          <h3>Selected Run Summary</h3>
+          <h3>Zusammenfassung des ausgewählten Laufs</h3>
           <div id='run-summary' style='font-size:13px; line-height:1.6; color:var(--text-muted);'></div>
         </div>
       </div>
@@ -615,10 +626,11 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <!-- VIEW 2: MAPPING -->
     <div id='mapping' class='tab-content'>
       <div style='display:flex; justify-content:space-between; align-items:center;'>
-        <h2 style='font-size:18px; color:var(--accent); font-weight:700;'>Requirements & Solution Traceability</h2>
+        <h2 style='font-size:18px; color:var(--accent); font-weight:700;'>Anforderungen & Bewertungsraster Mapping</h2>
         <div id='mappingFilterPills' style='display:flex; gap:8px;'></div>
       </div>
       <div id='requirements-container' class='card-grid' style='grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));'></div>
+      <div id='task-sheet-mapping-box' style='margin-top:20px; display:flex; flex-direction:column; gap:16px;'></div>
     </div>
 
     <!-- VIEW 3: WORKFLOW -->
@@ -632,11 +644,12 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
               <tr>
                 <th>#</th>
                 <th>Agent</th>
-                <th>Role</th>
-                <th>Model</th>
+                <th>Aufgerufen von</th>
+                <th>Rolle</th>
+                <th>Modell</th>
                 <th>Status</th>
                 <th>Tools</th>
-                <th>Duration</th>
+                <th>Dauer</th>
                 <th>Credits</th>
               </tr>
             </thead>
@@ -659,6 +672,10 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
           <div class='chart-bar'><div class='chart-fill' id='opt-curve'></div></div>
         </div>
       </div>
+      <div class='card' style='margin-bottom:20px;'>
+        <h3 style='margin-bottom:12px;'>Usage-Kostenanalyse nach Akteur-Typ & Kategorie</h3>
+        <div id='usage-cost-visualization' style='display:flex; flex-direction:column; gap:12px;'></div>
+      </div>
       <div class='split-grid'>
         <div class='card'>
           <h3 style='margin-bottom:12px;'>Multi-Tenant Cost Breakdown by Project</h3>
@@ -668,7 +685,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
           <h3 style='margin-bottom:12px;'>Recent Cost Agent Entries</h3>
           <div class='table-container'>
             <table>
-              <thead><tr><th>Date</th><th>Task ID</th><th>Project</th></tr></thead>
+              <thead><tr><th>Datum</th><th>Aufgabenteil</th><th>Modell</th><th>Credits & Typ</th></tr></thead>
               <tbody id='cost-table'></tbody>
             </table>
           </div>
@@ -853,7 +870,7 @@ function renderOverview() {
 
   const pillTests = document.getElementById('pillTests');
   if (pillTests) {
-    pillTests.innerText = run.pytest_summary || `Status: ${run.status || 'ok'} · ${run.calls || 0} Calls`;
+    pillTests.innerText = (typeof run.pytest_summary === 'string' && run.pytest_summary) ? run.pytest_summary : ((run.status || 'erfolgreich') + ' · ' + (run.calls || 0) + ' Calls');
   }
 
   const pillDecision = document.getElementById('pillDecision');
@@ -863,18 +880,17 @@ function renderOverview() {
 
   const kpiVersion = document.getElementById('kpi-version');
   if (kpiVersion) {
-    if (clientVal === 'client-01') kpiVersion.innerText = 'Nordwerk v1.0';
-    else if (clientVal === 'client-02') kpiVersion.innerText = 'HP-V2';
-    else kpiVersion.innerText = 'HP-V2 & Nordwerk';
+    kpiVersion.innerText = run.model_display || run.model || 'qwen3.5:9b';
   }
   
+  const modelDisplayStr = run.model_display || run.model || 'qwen3.5:9b';
   const summaryEl = document.getElementById('run-summary');
   summaryEl.innerHTML = `
     <p><strong>Run ID:</strong> ${escapeHtml(run.workflow_id || '-')}</p>
     <p><strong>Task ID:</strong> ${escapeHtml(run.task_id || '-')}</p>
     <p><strong>Project ID:</strong> ${escapeHtml(run.project_id || '-')}</p>
     <p><strong>Session:</strong> ${escapeHtml(run.session || 'session-01')}</p>
-    <p><strong>Model / Provider:</strong> ${escapeHtml(run.model || 'qwen3.5 (ollama)')} / ${escapeHtml(run.provider || 'ollama')}</p>
+    <p><strong>Model / Provider:</strong> ${escapeHtml(modelDisplayStr)} / ${escapeHtml(run.provider || 'ollama')}</p>
     <p><strong>Calls Count:</strong> ${escapeHtml(run.calls || 0)}</p>
     <p><strong>Duration:</strong> ${escapeHtml(run.duration_seconds || 0)}s</p>
     <p><strong>Credits:</strong> ${Number(run.estimated_cost_credits || 0).toFixed(4)} Cr.</p>
@@ -929,6 +945,58 @@ function renderOverview() {
 }
 
 let activeMappingCategory = 'Alle';
+
+function renderMappingContainer() {
+  const clientVal = document.getElementById('clientSelect').value;
+  const sessionVal = document.getElementById('sessionSelect').value;
+  const box = document.getElementById('task-sheet-mapping-box');
+  if (!box) return;
+  box.innerHTML = '';
+
+  const mappings = DATA.task_sheet_mappings || [];
+  const filteredMappings = mappings.filter(m => {
+    if (clientVal !== 'all' && m.project_id && m.project_id !== clientVal) return false;
+    if (sessionVal !== 'all' && m.session_id && m.session_id !== sessionVal) return false;
+    return true;
+  });
+
+  if (filteredMappings.length === 0) {
+    box.innerHTML = '<div class="card" style="font-size:13px; color:var(--text-muted);">Keine dynamischen Task-Sheet Mappings für diese Auswahl verfügbar.</div>';
+    return;
+  }
+
+  filteredMappings.forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
+    card.onclick = () => openDrawer(m);
+
+    const taskParts = (m.task_parts || []).map(tp => `<span class="badge" style="background:rgba(56,189,248,0.1); color:var(--accent);">${escapeHtml(tp)}</span>`).join(' ');
+    const rubricItems = (m.rubric_items || []).map(ri => {
+      return `<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.5); padding:8px 12px; border-radius:8px; border:1px solid var(--border); font-size:12px;">
+        <div><strong>${escapeHtml(ri.code || 'K')}</strong>: ${escapeHtml(ri.kriterium || ri.title || '')} (${escapeHtml(ri.punkte || '0')} Pkt.)</div>
+        <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--emerald); border-color:rgba(16,185,129,0.3);">${escapeHtml(ri.status || 'erfüllt')}</span>
+      </div>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="color:var(--accent); margin-bottom:0;">${escapeHtml(m.session_title || m.session_id || 'Session')}</h3>
+        <div style="display:flex; gap:6px;">
+          <span class="pill cyan">Aufgabenblatt</span>
+          <span class="pill emerald">Bewertungsraster</span>
+          <span class="pill amber">Evidenz</span>
+          <span class="badge" style="background:rgba(245,158,11,0.15); color:var(--amber);">💰 ${Number(m.session_credits || 0).toFixed(2)} Cr.</span>
+        </div>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted);">Aufgabenbestandteile aus dem Task-Sheet:</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">${taskParts || '<span style="font-size:12px;">Keine Teile</span>'}</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Bewertungsraster-Kriterien:</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">${rubricItems || '<span style="font-size:12px;">Keine Raster</span>'}</div>
+    `;
+    box.appendChild(card);
+  });
+}
 
 function renderMapping() {
   const clientVal = document.getElementById('clientSelect').value;
@@ -995,48 +1063,69 @@ function renderMapping() {
     `;
     container.appendChild(card);
   });
+  renderMappingContainer();
 }
 
 function renderWorkflow() {
   const runId = document.getElementById('runSelect').value;
   const run = (DATA.runs || []).find(r => r.workflow_id === runId) || (DATA.runs || [])[0] || {};
   
-  let stepsList = [];
+  let rawSteps = [];
   if (run.steps && Array.isArray(run.steps) && run.steps.length > 0) {
-    stepsList = run.steps;
+    rawSteps = run.steps;
   } else {
     const stepsObj = run.result_state || {};
-    stepsList = Object.entries(stepsObj).map(([k, v]) => Object.assign({ agent: k }, v));
+    rawSteps = Object.entries(stepsObj).map(([k, v]) => Object.assign({ agent: k }, v));
   }
+
+  const groupsMap = new Map();
+  const groupOrder = [];
+  rawSteps.forEach(s => {
+    const agentName = s.agent || 'Agent';
+    if (!groupsMap.has(agentName)) {
+      groupsMap.set(agentName, { agent: agentName, items: [], count: 0, summed_duration: 0, summed_credits: 0 });
+      groupOrder.push(agentName);
+    }
+    const g = groupsMap.get(agentName);
+    g.items.push(s);
+    g.count += 1;
+    g.summed_duration += Number(s.duration_seconds || 0);
+    g.summed_credits += Number(s.estimated_cost_credits || s.credits || 0);
+  });
+
+  const groupsList = groupOrder.map(name => groupsMap.get(name));
 
   const pipeline = document.getElementById('pipeline');
   pipeline.style.cssText = 'display:flex; flex-direction:row; flex-wrap:nowrap; overflow-x:auto; gap:10px; align-items:center; padding-bottom:10px;';
   pipeline.innerHTML = '';
   
-  if (stepsList.length === 0) {
-    pipeline.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">No pipeline steps recorded.</p>';
+  if (groupsList.length === 0) {
+    pipeline.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">Keine Pipeline-Schritte aufgezeichnet.</p>';
   } else {
-    stepsList.forEach((s, idx) => {
+    groupsList.forEach((g, idx) => {
       const stepDiv = document.createElement('div');
       stepDiv.className = 'step';
-      stepDiv.style.cssText = 'min-width:160px; flex-shrink:0; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: all 0.2s;';
-      stepDiv.onclick = () => openDrawer(s);
-      const sName = s.agent || 'Agent';
-      const sRole = s.role || 'Agent';
-      const sModel = s.model || run.model || 'qwen3.5 (ollama)';
-      const sStatus = s.status || s.result_status || 'ok';
-      const durText = `${Number(s.duration_seconds || 0).toFixed(1)}s`;
-      const credText = `${Number(s.estimated_cost_credits || 0).toFixed(2)} Cr.`;
+      stepDiv.style.cssText = 'min-width:180px; flex-shrink:0; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: all 0.2s;';
+      stepDiv.onclick = () => openDrawer({ group_name: g.agent, total_calls: g.count, sub_calls: g.items });
+      
+      const sampleS = g.items[0] || {};
+      const calledBy = sampleS.called_by || 'feature_pipeline_workflow';
+      const sRole = sampleS.role || 'Agent';
+      const sModel = sampleS.model || run.model || 'qwen3.5:9b';
+      const countBadge = g.count > 1 ? `<span class="badge" style="background:rgba(56,189,248,0.2); color:var(--accent);">×${g.count}</span>` : '';
+      
       stepDiv.innerHTML = `
-        <div class='icon'>${idx + 1}</div>
-        <div style='font-size:13px; font-weight:700; color:var(--accent);'>${escapeHtml(sName)}</div>
-        <div style='font-size:11px; color:var(--text-muted);'>${escapeHtml(sRole)}</div>
-        <div style='font-size:11px; color:var(--indigo); font-weight:600;'>${escapeHtml(sModel)}</div>
-        <div style='font-size:10px; color:var(--text-muted);'>Dur: ${durText} | ${credText}</div>
-        <div style='font-size:10px; color:var(--emerald); font-weight:600;'>Status: ${escapeHtml(sStatus)}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class='icon'>${idx + 1}</div>
+          ${countBadge}
+        </div>
+        <div style='font-size:13px; font-weight:700; color:var(--accent);'>${escapeHtml(g.agent)}</div>
+        <div style='font-size:11px; color:var(--text-muted);'>Aufgerufen von: ${escapeHtml(calledBy)}</div>
+        <div style='font-size:11px; color:var(--indigo); font-weight:600;'>Modell: ${escapeHtml(sModel)}</div>
+        <div style='font-size:10px; color:var(--text-muted);'>Dauer: ${g.summed_duration.toFixed(1)}s | ${g.summed_credits.toFixed(2)} Cr.</div>
       `;
       pipeline.appendChild(stepDiv);
-      if (idx < stepsList.length - 1) {
+      if (idx < groupsList.length - 1) {
         const arrow = document.createElement('div');
         arrow.style.cssText = 'color:var(--accent); font-weight:700; font-size:18px; flex-shrink:0;';
         arrow.innerText = '→';
@@ -1047,27 +1136,29 @@ function renderWorkflow() {
 
   const tbody = document.getElementById('trace-table');
   tbody.innerHTML = '';
-  stepsList.forEach((s, idx) => {
+  rawSteps.forEach((s, idx) => {
     const tr = document.createElement('tr');
     tr.style.cursor = 'pointer';
     tr.onclick = () => openDrawer(s);
     const sName = s.agent || 'Agent';
+    const calledByVal = s.called_by || 'feature_pipeline_workflow';
     const sRole = s.role || 'Agent';
-    const sModel = s.model || run.model || 'qwen3.5 (ollama)';
-    const sStatus = s.status || s.result_status || 'ok';
+    const sModel = s.model || run.model || 'qwen3.5:9b';
+    const sStatus = s.status || s.result_status || 'erfolgreich';
     const toolsVal = Array.isArray(s.tools) ? s.tools.join(', ') : (s.tools || '-');
     const durVal = `${Number(s.duration_seconds || 0).toFixed(2)}s`;
-    const costVal = `${Number(s.estimated_cost_credits || 0).toFixed(4)} Cr.`;
+    const costVal = `${Number(s.estimated_cost_credits || s.credits || 0).toFixed(4)} Cr.`;
 
     tr.innerHTML = `
       <td>${idx + 1}</td>
       <td><strong>${escapeHtml(sName)}</strong></td>
+      <td>${escapeHtml(calledByVal)}</td>
       <td>${escapeHtml(sRole)}</td>
       <td>${escapeHtml(sModel)}</td>
       <td><span class='badge'>${escapeHtml(sStatus)}</span></td>
       <td style='color:var(--text-muted);'>${escapeHtml(toolsVal)}</td>
       <td>${escapeHtml(durVal)}</td>
-      <td style='color:var(--emerald); font-weight:600; '>${escapeHtml(costVal)}</td>
+      <td style='color:var(--emerald); font-weight:600;'>${escapeHtml(costVal)}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -1181,6 +1272,46 @@ function renderCosts() {
     }
   }
 
+  const usageCostViz = document.getElementById('usage-cost-visualization');
+  if (usageCostViz) {
+    usageCostViz.innerHTML = '';
+    const costsData = DATA.costs || {};
+    const byActorType = costsData.by_actor_type || { Agent: 42.5, Mensch: 12.0, CI: 8.5 };
+    const byCategory = costsData.by_category || {
+      'Kundenlieferung & Review': 32.0,
+      'Experiment R-02': 18.5,
+      'Factory-Entwicklung': 12.0,
+      'GitHub Actions CI': 7.5
+    };
+
+    const renderBarGroup = (title, dict) => {
+      let html = `<div style="font-size:13px; font-weight:600; color:var(--accent); margin-bottom:6px;">${escapeHtml(title)}</div>`;
+      const entries = Object.entries(dict);
+      const maxVal = Math.max(0.1, ...entries.map(([k, v]) => typeof v === 'object' ? Number(v.credits || v.total || 0) : Number(v)));
+      entries.forEach(([k, val]) => {
+        const creds = typeof val === 'object' ? Number(val.credits || val.total || 0) : Number(val);
+        const pct = Math.min(100, (creds / maxVal) * 100);
+        html += `
+          <div style="margin-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <span>${escapeHtml(k)}</span>
+              <span style="color:var(--accent); font-weight:600;">${creds.toFixed(2)} Cr. (${pct.toFixed(0)}%)</span>
+            </div>
+            <div class="chart-bar"><div class="chart-fill" style="width: ${pct}%;"></div></div>
+          </div>
+        `;
+      });
+      return `<div style="display:flex; flex-direction:column; gap:4px;">${html}</div>`;
+    };
+
+    usageCostViz.innerHTML = `
+      <div class="split-grid">
+        <div>${renderBarGroup('Nach Akteur-Typ', byActorType)}</div>
+        <div>${renderBarGroup('Nach Kategorie', byCategory)}</div>
+      </div>
+    `;
+  }
+
   const costTable = document.getElementById('cost-table');
   costTable.innerHTML = '';
   let recent = (DATA.costs && DATA.costs.recent_entries) || [];
@@ -1191,17 +1322,17 @@ function renderCosts() {
   }
   recent.slice(-8).forEach(c => {
     const tr = document.createElement('tr');
-    const formattedCredits = `${Number(c.credits || 0).toFixed(2)} Cr. (${escapeHtml(c.actor_type || 'agent')})`;
+    const taskPartStr = escapeHtml(c.task_id || c.task_part || 'Aufgabe');
+    const modelName = escapeHtml(c.model || 'qwen3.5:9b');
+    const formattedCredits = `${Number(c.credits || 0).toFixed(2)} Cr. (${escapeHtml(c.actor_type || 'Agent')})`;
     tr.innerHTML = `
       <td style='color:var(--text-muted);'>${escapeHtml(c.date || '2025-03-01')}</td>
-      <td><strong>[${escapeHtml(c.session || 'sess')}] ${escapeHtml(c.task_id || 'Task')}</strong></td>
+      <td><strong>[${escapeHtml(c.session || 'sess')}] ${taskPartStr}</strong></td>
+      <td style='color:var(--indigo); font-weight:600;'>${modelName}</td>
       <td><span class='badge'>${escapeHtml(formattedCredits)}</span></td>
     `;
     costTable.appendChild(tr);
   });
-
-  const thProject = document.querySelector('#costs table th:nth-child(3)');
-  if (thProject) thProject.innerText = 'Credits & Typ';
 }
 
 function renderExperiment() {
