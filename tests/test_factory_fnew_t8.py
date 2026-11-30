@@ -239,3 +239,70 @@ def test_early_exit_pytest_gate_skips_review_llm_on_failed_retry(
     res = fp.execute_repository_pytest(["test_app.py"], base_dir=str(tmp_path))
     assert res["tests_passed"] is False
     assert called_llm_reviewers == []
+
+
+def test_provider_aware_parallel_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Cloud providers (Google/ICC) parallelize fan-out steps while local Ollama & mocks stay sequential."""
+    from src.workflows.feature_pipeline import _should_parallelize_llm_calls
+
+    monkeypatch.delenv("PIPELINE_PARALLEL_LLM", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    assert _should_parallelize_llm_calls(None) is True
+
+    monkeypatch.setenv("LLM_PROVIDER", "openai_compatible")
+    assert _should_parallelize_llm_calls(None) is True
+
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    assert _should_parallelize_llm_calls(None) is False
+
+    # Injected mock LLM always stays sequential for deterministic test ordering
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    assert _should_parallelize_llm_calls(MagicMock()) is False
+
+    # Explicit env override
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("PIPELINE_PARALLEL_LLM", "true")
+    assert _should_parallelize_llm_calls(None) is True
+
+
+def test_backend_agent_ast_syntax_guard_and_retry_feedback(tmp_path: Path) -> None:
+    """Verify ast.parse catches SyntaxError immediately and Attempt 2 receives implementation_report feedback."""
+    (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+
+    mock_llm = MagicMock()
+    mock_llm.model = "mock-worker"
+    mock_llm.invoke.return_value = AIMessage(
+        content=json.dumps(
+            {
+                "status_str": "approved",
+                "summary": "Updated calc.py",
+                "edits": [
+                    {
+                        "path": "calc.py",
+                        "old": "    return a + b",
+                        "new": "    return (a + b",  # intentional SyntaxError
+                    }
+                ],
+            }
+        )
+    )
+
+    state = {
+        "workflow_id": "wf-ast-guard",
+        "_injected_llm": mock_llm,
+        "task": {
+            "task_id": "AST-1",
+            "target_dir": str(tmp_path),
+            "description": "Update calc",
+            "input_files": ["calc.py"],
+        },
+        "implementation_report": {
+            "status_str": "changes_requested",
+            "summary": "Previous snippet mismatch in calc.py",
+        },
+    }
+    res = my_backend_agent(state, attempt=2)
+    assert res["status_str"] == "changes_requested"
+    assert "SyntaxError" in res["summary"]
+    prompt_text = mock_llm.invoke.call_args[0][0][1].content
+    assert "Previous snippet mismatch in calc.py" in prompt_text

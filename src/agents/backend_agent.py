@@ -5,6 +5,7 @@ executing automated test-and-repair loops without Human-in-the-Loop.
 """
 
 import argparse
+import ast
 import json
 import subprocess
 import sys
@@ -627,12 +628,18 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         except Exception:
             pass
 
-    feedback_parts = [
-        f"Feature Description:\n{task_desc}",
-        f"\nRequirements (PO):\n{json.dumps(req_rep, separators=(',', ':'), ensure_ascii=False)}",
-        f"\nProject Plan (PM):\n{json.dumps(plan_rep, separators=(',', ':'), ensure_ascii=False)}",
-        f"\nArchitecture Spec (SA):\n{json.dumps(arch_rep, separators=(',', ':'), ensure_ascii=False)}",
-    ]
+    if attempt == 1:
+        feedback_parts = [
+            f"Feature Description:\n{task_desc}",
+            f"\nRequirements (PO):\n{json.dumps(req_rep, separators=(',', ':'), ensure_ascii=False)}",
+            f"\nProject Plan (PM):\n{json.dumps(plan_rep, separators=(',', ':'), ensure_ascii=False)}",
+            f"\nArchitecture Spec (SA):\n{json.dumps(arch_rep, separators=(',', ':'), ensure_ascii=False)}",
+        ]
+    else:
+        feedback_parts = [
+            f"Feature Description:\n{task_desc}",
+            f"\nRequirements (PO):\n{json.dumps(req_rep, separators=(',', ':'), ensure_ascii=False)}",
+        ]
 
     if attempt > 1 and qa_rep:
         feedback_parts.append(
@@ -644,10 +651,11 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
             feedback_parts.append(
                 f"\nFAILED PYTEST OUTPUT (tail):\n{str(pytest_exec['output'])[-2500:]}"
             )
-    if attempt > 1 and state.get("implementation"):
+    prev_impl = state.get("implementation_report") or state.get("implementation")
+    if attempt > 1 and prev_impl:
         feedback_parts.append(
             f"\nPREVIOUS IMPLEMENTATION ATTEMPT FEEDBACK (Attempt {attempt - 1}):\n"
-            f"{json.dumps(state['implementation'], separators=(',', ':'), ensure_ascii=False)}\n"
+            f"{json.dumps(prev_impl, separators=(',', ':'), ensure_ascii=False)}\n"
             "IMPORTANT: Copy 'old' snippets VERBATIM (1-3 exact lines) from Current Contents below!"
         )
 
@@ -777,6 +785,19 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
         )
         if modified_files:
             tools_used.append("write_repository_text_file")
+            for rel_path in modified_files:
+                if rel_path.endswith(".py"):
+                    try:
+                        py_src = (
+                            read_repository_text_file(rel_path, base_dir=target_dir)
+                            if target_dir
+                            else read_repository_text_file(rel_path)
+                        )
+                        ast.parse(py_src, filename=rel_path)
+                    except SyntaxError as syn_exc:
+                        edit_errors.append(
+                            f"SyntaxError in '{rel_path}' line {syn_exc.lineno}: {syn_exc.msg}"
+                        )
 
         status_str = parsed.get("status_str", "approved")
         if status_str not in ("approved", "changes_requested"):

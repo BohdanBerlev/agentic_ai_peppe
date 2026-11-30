@@ -6,7 +6,9 @@ with an explicit Human Gate.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 import sys
 import time
 import uuid
@@ -224,6 +226,24 @@ def _compute_agent_recommendation(
         return "approved"
     return "changes_requested"
 
+def _should_parallelize_llm_calls(llm: Any | None) -> bool:
+    """Return True for Cloud/API providers (Gemini/ICC) and False for local Ollama or injected mocks."""
+    if llm is not None:
+        return False
+    override = os.getenv("PIPELINE_PARALLEL_LLM", "").strip().lower()
+    if override in ("1", "true", "yes"):
+        return True
+    if override in ("0", "false", "no"):
+        return False
+    try:
+        from src.app.settings import get_settings
+
+        provider = os.getenv("LLM_PROVIDER", "").strip().lower() or get_settings().llm_provider
+        return provider in ("google", "openai_compatible")
+    except Exception:
+        return False
+
+
 def build_pipeline_graph(
     llm: Any | None = None,
     *,
@@ -272,25 +292,51 @@ def build_pipeline_graph(
         updates: PipelineState = {"requirements_report": req_report}
 
         if state.get("full_company_mode") and req_report.get("status_str") != "escalated":
-            pm_report = run_project_planning(
-                description=desc,
-                requirements_report=req_report,
-                context_file=ctx_file,
-                base_dir=base_dir,
-                task_id=task_id,
-                workflow_id=wf_id,
-                trace_file=trace_file,
-                llm=llm,
-            )
-            ae_report = run_agent_engineering_spec(
-                description=desc,
-                context_file=ctx_file,
-                base_dir=base_dir,
-                task_id=task_id,
-                workflow_id=wf_id,
-                trace_file=trace_file,
-                llm=llm,
-            )
+            if _should_parallelize_llm_calls(llm):
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    pm_fut = pool.submit(
+                        run_project_planning,
+                        description=desc,
+                        requirements_report=req_report,
+                        context_file=ctx_file,
+                        base_dir=base_dir,
+                        task_id=task_id,
+                        workflow_id=wf_id,
+                        trace_file=trace_file,
+                        llm=llm,
+                    )
+                    ae_fut = pool.submit(
+                        run_agent_engineering_spec,
+                        description=desc,
+                        context_file=ctx_file,
+                        base_dir=base_dir,
+                        task_id=task_id,
+                        workflow_id=wf_id,
+                        trace_file=trace_file,
+                        llm=llm,
+                    )
+                    pm_report = pm_fut.result()
+                    ae_report = ae_fut.result()
+            else:
+                pm_report = run_project_planning(
+                    description=desc,
+                    requirements_report=req_report,
+                    context_file=ctx_file,
+                    base_dir=base_dir,
+                    task_id=task_id,
+                    workflow_id=wf_id,
+                    trace_file=trace_file,
+                    llm=llm,
+                )
+                ae_report = run_agent_engineering_spec(
+                    description=desc,
+                    context_file=ctx_file,
+                    base_dir=base_dir,
+                    task_id=task_id,
+                    workflow_id=wf_id,
+                    trace_file=trace_file,
+                    llm=llm,
+                )
             updates["project_plan_report"] = pm_report
             updates["agent_design_report"] = ae_report
 
@@ -364,7 +410,7 @@ def build_pipeline_graph(
             if (
                 backend_agent_fn is not None
                 and attempts < max_retries
-                and bool(state.get("run_pytest_in_qa", False))
+                and (bool(state.get("run_pytest_in_qa", False)) or llm is None)
             ):
                 pytest_res = execute_repository_pytest(test_targets, base_dir=base_dir)
                 if not pytest_res.get("tests_passed", False):
@@ -385,25 +431,51 @@ def build_pipeline_graph(
                         }
                     }
 
-            qa_rep = run_qa_test_execution(
-                architecture_report=arch_rep,
-                target_file=target_file,
-                test_targets=test_targets,
-                base_dir=base_dir,
-                task_id=task_id,
-                workflow_id=wf_id,
-                trace_file=trace_file,
-                llm=llm,
-            )
-            sec_rep = run_security_audit(
-                architecture_report=arch_rep,
-                target_file=target_file,
-                base_dir=base_dir,
-                task_id=task_id,
-                workflow_id=wf_id,
-                trace_file=trace_file,
-                llm=llm,
-            )
+            if _should_parallelize_llm_calls(llm):
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    qa_fut = pool.submit(
+                        run_qa_test_execution,
+                        architecture_report=arch_rep,
+                        target_file=target_file,
+                        test_targets=test_targets,
+                        base_dir=base_dir,
+                        task_id=task_id,
+                        workflow_id=wf_id,
+                        trace_file=trace_file,
+                        llm=llm,
+                    )
+                    sec_fut = pool.submit(
+                        run_security_audit,
+                        architecture_report=arch_rep,
+                        target_file=target_file,
+                        base_dir=base_dir,
+                        task_id=task_id,
+                        workflow_id=wf_id,
+                        trace_file=trace_file,
+                        llm=llm,
+                    )
+                    qa_rep = qa_fut.result()
+                    sec_rep = sec_fut.result()
+            else:
+                qa_rep = run_qa_test_execution(
+                    architecture_report=arch_rep,
+                    target_file=target_file,
+                    test_targets=test_targets,
+                    base_dir=base_dir,
+                    task_id=task_id,
+                    workflow_id=wf_id,
+                    trace_file=trace_file,
+                    llm=llm,
+                )
+                sec_rep = run_security_audit(
+                    architecture_report=arch_rep,
+                    target_file=target_file,
+                    base_dir=base_dir,
+                    task_id=task_id,
+                    workflow_id=wf_id,
+                    trace_file=trace_file,
+                    llm=llm,
+                )
             int_rep = run_integration_check(
                 upstream_artifacts={
                     "requirements": state.get("requirements_report"),

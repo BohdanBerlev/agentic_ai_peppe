@@ -72,6 +72,7 @@ def main() -> int:
         task,
         interactive=False,
         full_company_mode=True,
+        run_pytest_in_qa=True,
         backend_agent_fn=my_backend_agent,
         max_impl_retries=3,
         session_folder="session-08",
