@@ -111,35 +111,37 @@ th{background:rgba(255,255,255,0.05);color:#94a3b8}
 <button class="chatbot-btn" onclick="toggleChat()">💬</button>
 <script>
 const INITIAL_DATA = __EMBEDDED_DASHBOARD_JSON__;
-let DATA = __EMBEDDED_DASHBOARD_JSON__;
-function escapeHtml(str){return String(str).replace(/[&<>'"/]/g,m=>({ '&':'&amp;','<':'&lt;','>':'&gt;',"'":"&#39;','":'&quot;','/':'&#47;' }[m]))}
+let DATA = __EMBEDDED_DASHBOARD_JSON__ || {};
+function escapeHtml(str){return String(str).replace(/[&<>'"/]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;', '/': '&#47;' }[m]))}
+function getFilteredRuns(){const val=document.getElementById('clientSelect').value;return val==='all'?DATA.runs||[]:DATA.runs.filter(r=>r.project_id===val)}
+function populateRunSelect(){const runSelect=document.getElementById('runSelect');runSelect.innerHTML='';const runs=getFilteredRuns();runs.forEach(r=>{const opt=document.createElement('option');opt.value=r.workflow_id||'';opt.innerText=`${escapeHtml(r.task_id)} · ${(r.workflow_id||'').slice(0,8)} (${escapeHtml(r.project_id)}, ${r.calls||0} Calls)`;runSelect.appendChild(opt)})}
 function setActiveTab(tabId){document.querySelectorAll('#sidebar button').forEach(b=>b.classList.remove('active'));document.querySelector(`#sidebar button[data-tab="${tabId}"]`).classList.add('active');document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById(tabId).classList.add('active')}
-function renderOverview(){const client=DATA.projects[document.getElementById('clientSelect').value]||{};document.getElementById('kpi-client').innerText=client.name||'-';document.getElementById('kpi-runs').innerText=DATA.runs.length;document.getElementById('kpi-credits').innerText=DATA.costs.grand_total_t6_t8.toFixed(2);const run=DATA.runs.find(r=>r.id==document.getElementById('runSelect').value)||{};document.getElementById('run-summary').innerHTML=`<p><strong>Run ID:</strong> ${escapeHtml(run.id||'-')}</p><p><strong>Status:</strong> ${escapeHtml(run.status||'unknown')}</p>`;
+function renderOverview(){const client=DATA.projects[document.getElementById('clientSelect').value]||{};document.getElementById('kpi-client').innerText=client.customer||'Alle Kunden (2)';document.getElementById('kpi-runs').innerText=DATA.runs.length;document.getElementById('kpi-credits').innerText=(DATA.costs.grand_total_t6_t8||0).toFixed(2);const run=DATA.runs.find(r=>r.workflow_id===document.getElementById('runSelect').value)||{};document.getElementById('run-summary').innerHTML=`<p><strong>Run ID:</strong> ${escapeHtml(run.workflow_id||'-')}</p><p><strong>Task:</strong> ${escapeHtml(run.task_id||'')}</p><p><strong>Project:</strong> ${escapeHtml(run.project_id||'')}</p><p><strong>Status:</strong> ${escapeHtml(run.status||'unknown')}</p>`;
 const bars=document.getElementById('duration-bars');if(bars){bars.innerHTML='';DATA.runs.forEach(r=>{const div=document.createElement('div');div.style.cssText=`display:flex;align-items:center;gap:8px;margin-bottom:6px`;
-div.innerHTML=`<span style="font-size:12px;color:#94a3b8">${escapeHtml(r.agent||'')}</span><div class="chart-bar"><div class="chart-fill" style="width:${Math.min(100,(r.duration||0)/5)}%"></div></div>`;bars.appendChild(div)})}
+div.innerHTML=`<span style="font-size:12px;color:#94a3b8">${escapeHtml(r.agent||'')}</span><div class="chart-bar"><div class="chart-fill" style="width:${Math.min(100,(r.duration||0)/5)}%"></div></div>`;bars.appendChild(div)})}}
 function renderMapping(){const client=DATA.projects[document.getElementById('clientSelect').value]||{};const reqs=DATA.requirements_by_project[client.project_id]||[];
 const container=document.getElementById('requirements-container');container.innerHTML='';reqs.forEach(r=>{
-const card=document.createElement('div');card.className='card';card.innerHTML=`<h3>${escapeHtml(r.title)}</h3><p style="font-size:12px;color:#94a3b8;margin-bottom:6px">${escapeHtml(r.solution||'')}</p><div class="chart-bar"><div class="chart-fill" style="width:${Math.min(100,(r.kpi||0)/100)}%"></div></div>`;
+const card=document.createElement('div');card.className='card';card.innerHTML=`<h3>${escapeHtml(r.id)}</h3><p style="font-size:12px;color:#94a3b8;margin-bottom:6px">${escapeHtml(r.title)}</p><div class="chart-bar"><div class="chart-fill" style="width:${Math.min(100,(r.status||0)/100)}%"></div></div>`;
 container.appendChild(card)})}
-function renderWorkflow(){const run=DATA.runs.find(r=>r.id==document.getElementById('runSelect').value)||{};const steps=run.steps||[];
-const pipeline=document.getElementById('pipeline');pipeline.innerHTML='';steps.forEach((s,i)=>{
-const step=document.createElement('div');step.className='step';step.onclick=()=>openDrawer(s.output);step.innerHTML=`<div class="icon">${i+1}</div><div>${escapeHtml(s.agent||'')}</div>`;
+function renderWorkflow(){const run=DATA.runs.find(r=>r.workflow_id===document.getElementById('runSelect').value)||{};const steps=run.result_state||{};
+const pipeline=document.getElementById('pipeline');pipeline.innerHTML='';Object.entries(steps).forEach(([key, val], i)=>{
+const step=document.createElement('div');step.className='step';step.onclick=()=>openDrawer(val);step.innerHTML=`<div class="icon">${i+1}</div><div>${escapeHtml(key)}</div>`;
 pipeline.appendChild(step)});
-const tbody=document.getElementById('trace-table');tbody.innerHTML='';steps.forEach(s=>{
-const tr=document.createElement('tr');tr.innerHTML=`<td>${escapeHtml(s.agent)}</td><td>${escapeHtml(s.role)}</td><td>${escapeHtml(s.model)}</td><td>${escapeHtml(s.status)}</td><td>${escapeHtml(s.duration||'')}</td><td>${escapeHtml(s.credits||'')}</td>`;
+const tbody=document.getElementById('trace-table');tbody.innerHTML='';Object.entries(steps).forEach(([key, val])=>{
+const tr=document.createElement('tr');tr.innerHTML=`<td>${escapeHtml(key)}</td><td>${escapeHtml(val.role||key)}</td><td>${escapeHtml(run.model||'')}</td><td>${escapeHtml(val.status_str||val.decision||'ok')}</td><td>${escapeHtml(val.summary||'')}</td><td>-</td>`;
 tbody.appendChild(tr)})}
 function renderCosts(){const client=DATA.projects[document.getElementById('clientSelect').value]||{};const costs=DATA.costs.by_project[client.project_id]||[];
-document.getElementById('cost-total').innerText=(costs.reduce((a,b)=>a+b,0)||0).toFixed(2);
+document.getElementById('cost-total').innerText=(DATA.costs.grand_total_t6_t8||0).toFixed(2);
 const curve=document.getElementById('opt-curve');if(curve){curve.style.width=`${Math.min(100,(costs.length-1)/3*100)}%`}
-const tbody=document.getElementById('cost-table');tbody.innerHTML='';costs.slice(-5).forEach(c=>{
-const tr=document.createElement('tr');tr.innerHTML=`<td>${escapeHtml(c.project)}</td><td>${escapeHtml(c.cost.toFixed(2))}</td>`;
+const tbody=document.getElementById('cost-table');tbody.innerHTML='';DATA.costs.recent_entries.slice(-5).forEach(c=>{
+const tr=document.createElement('tr');tr.innerHTML=`<td>${escapeHtml(c.date||'')}</td><td>${escapeHtml(c.task_id||'')}</td>`;
 tbody.appendChild(tr)})}
 function renderExperiment(){document.getElementById('briefing').innerText=DATA.briefing_markdown||''}
 function toggleChat(){const panel=document.getElementById('chat-panel');panel.classList.toggle('open')}
-function sendChat(){const input=document.getElementById('chat-input');if(!input.value)return;const msgs=document.getElementById('chat-msgs');msgs.innerHTML+=`<div class="message">${escapeHtml(input.value)}</div>`;
-input.value='';fetch('/api/dashboard/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:input.previousValue||input.value,workflow_id:document.getElementById('runSelect').value})}).then(r=>r.json()).then(d=>{
+function sendChat(){const input=document.getElementById('chat-input');const q=input.value.trim();if(!q)return;const msgs=document.getElementById('chat-msgs');msgs.innerHTML+=`<div class="message">${escapeHtml(q)}</div>`;
+input.value='';if(window.location.protocol==='file:'){msgs.innerHTML+=`<div class="message system"><strong>Offline:</strong> This is a demo. Connect to server.</div>`}else{fetch('/api/dashboard/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,workflow_id:document.getElementById('runSelect').value||null})}).then(r=>r.json()).then(d=>{
 if(d.answer)msgs.innerHTML+=`<div class="message system"><strong>Answer:</strong> ${escapeHtml(d.answer)}</div>`;
-if(d.sources)msgs.innerHTML+=`<div style="font-size:10px;color:#94a3b8;margin-top:4px">Sources: ${d.sources.map(s=>escapeHtml(s)).join(', ')}</div>`})}
+if(d.sources)msgs.innerHTML+=`<div style="font-size:10px;color:#94a3b8;margin-top:4px">Sources: ${d.sources.map(s=>escapeHtml(s)).join(', ')}</div>`})}}
 function openDrawer(json){document.getElementById('step-json').innerText=JSON.stringify(json,null,2);document.getElementById('drawer').classList.add('open')}
 function closeDrawer(){document.getElementById('drawer').classList.remove('open')}
 function copyBriefing(){navigator.clipboard.writeText(DATA.briefing_markdown||'').then(()=>alert('Copied!'))}
@@ -147,13 +149,12 @@ function copyBriefing(){navigator.clipboard.writeText(DATA.briefing_markdown||''
 document.querySelectorAll('#sidebar button').forEach(b=>b.onclick=()=>setActiveTab(b.dataset.tab));
 document.getElementById('clientSelect').onchange=()=>{
 const val=document.getElementById('clientSelect').value;
-document.getElementById('runSelect').innerHTML='';if(val!=='all'){DATA.runs.forEach(r=>{if(r.project_id===val){const opt=document.createElement('option');opt.value=r.id;opt.innerText=`${escapeHtml(r.id)} - ${escapeHtml(r.name||'')}`;document.getElementById('runSelect').appendChild(opt)}})}};
+populateRunSelect();
+renderOverview();renderMapping();renderWorkflow();renderCosts();}
 document.getElementById('runSelect').onchange=()=>{
 renderOverview();renderWorkflow();}
 // Init
-DATA=requirements_by_project={};projects={};runs=[];costs={};briefing_markdown='';
-if(INITIAL_DATA){DATA=INITIAL_DATA}
-setActiveTab('overview');renderOverview();renderMapping();renderWorkflow();renderCosts();renderExperiment();
+populateRunSelect();setActiveTab('overview');renderOverview();renderMapping();renderWorkflow();renderCosts();renderExperiment();
 </script>
 </body>
 </html>

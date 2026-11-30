@@ -351,7 +351,7 @@ def render_dashboard_html(payload: dict[str, Any] | None = None) -> str:
     else:
         content = fallback_html
     
-    payload_json = json.dumps(payload or {}, ensure_ascii=False)
+    payload_json = json.dumps(payload or {}, ensure_ascii=False).replace('</', '<\\/')
     return content.replace('__EMBEDDED_DASHBOARD_JSON__', payload_json)
 
 def generate_static_dashboard(output_path: Path | None = None) -> Path:
