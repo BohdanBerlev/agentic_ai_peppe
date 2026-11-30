@@ -60,7 +60,7 @@ def _parse_architect_result(text: str) -> ArchitectureReport:
 
 
 def build_architect_graph(llm: Any | None = None, *, trace_context: dict[str, Any] | None = None):
-    llm = llm or get_chat_model()
+    llm = llm or get_chat_model(json_mode=True, role="planner")
     trace_ctx = trace_context if trace_context is not None else {"tools": [], "calls": 0}
 
     def load_code(state: ArchitectState) -> ArchitectState:

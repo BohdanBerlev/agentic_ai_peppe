@@ -116,7 +116,7 @@ def _parse_agent_design_result(text: str) -> AgentDesignReport:
 
 
 def build_requirements_graph(llm: Any | None = None, *, trace_context: dict[str, Any] | None = None):
-    llm = llm or get_chat_model()
+    llm = llm or get_chat_model(json_mode=True, role="planner")
     trace_ctx = trace_ctx = trace_context if trace_context is not None else {"tools": [], "calls": 0}
 
     def load_context(state: RequirementsState) -> RequirementsState:

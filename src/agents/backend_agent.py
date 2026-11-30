@@ -629,19 +629,25 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
 
     feedback_parts = [
         f"Feature Description:\n{task_desc}",
-        f"\nRequirements (PO):\n{json.dumps(req_rep, indent=2)}",
-        f"\nProject Plan (PM):\n{json.dumps(plan_rep, indent=2)}",
-        f"\nArchitecture Spec (SA):\n{json.dumps(arch_rep, indent=2)}",
+        f"\nRequirements (PO):\n{json.dumps(req_rep, separators=(',', ':'), ensure_ascii=False)}",
+        f"\nProject Plan (PM):\n{json.dumps(plan_rep, separators=(',', ':'), ensure_ascii=False)}",
+        f"\nArchitecture Spec (SA):\n{json.dumps(arch_rep, separators=(',', ':'), ensure_ascii=False)}",
     ]
 
     if attempt > 1 and qa_rep:
         feedback_parts.append(
-            f"\nPREVIOUS QA / TEST FEEDBACK (Attempt {attempt - 1}):\n{json.dumps(qa_rep, indent=2)}"
+            f"\nPREVIOUS QA / TEST FEEDBACK (Attempt {attempt - 1}):\n"
+            f"{json.dumps(qa_rep, separators=(',', ':'), ensure_ascii=False)}"
         )
+        pytest_exec = qa_rep.get("pytest_execution")
+        if isinstance(pytest_exec, dict) and pytest_exec.get("output"):
+            feedback_parts.append(
+                f"\nFAILED PYTEST OUTPUT (tail):\n{str(pytest_exec['output'])[-2500:]}"
+            )
     if attempt > 1 and state.get("implementation"):
         feedback_parts.append(
             f"\nPREVIOUS IMPLEMENTATION ATTEMPT FEEDBACK (Attempt {attempt - 1}):\n"
-            f"{json.dumps(state['implementation'], indent=2)}\n"
+            f"{json.dumps(state['implementation'], separators=(',', ':'), ensure_ascii=False)}\n"
             "IMPORTANT: Copy 'old' snippets VERBATIM (1-3 exact lines) from Current Contents below!"
         )
 
@@ -668,8 +674,9 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
                     if target_dir
                     else read_repository_text_file(t_path)
                 )
+                t_limit = 2500 if attempt > 1 else 4000
                 readonly_test_context.append(
-                    f"--- Read-Only Test Suite ({t_path}) ---\n{t_code[:4000]}"
+                    f"--- Read-Only Test Suite ({t_path}) ---\n{t_code[:t_limit]}"
                 )
             except Exception:
                 pass

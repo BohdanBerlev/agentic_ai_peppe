@@ -24,6 +24,7 @@ from src.agents.common import (
 )
 from src.agents.integration_agent import run_integration_check
 from src.agents.qa_security_agent import (
+    execute_repository_pytest,
     run_qa_security_check,
     run_qa_test_execution,
     run_security_audit,
@@ -358,6 +359,32 @@ def build_pipeline_graph(
 
         _progress(f"Schritt 4/6: QA fuehrt Produkttests aus ({', '.join(test_targets)}) + Security + Integration")
         if state.get("full_company_mode"):
+            attempts = int(state.get("impl_attempts", 1))
+            max_retries = int(state.get("max_impl_retries", 3))
+            if (
+                backend_agent_fn is not None
+                and attempts < max_retries
+                and bool(state.get("run_pytest_in_qa", False))
+            ):
+                pytest_res = execute_repository_pytest(test_targets, base_dir=base_dir)
+                if not pytest_res.get("tests_passed", False):
+                    _progress(
+                        f"Schritt 4/6: Frueh-Gate (pytest fehlgeschlagen in Versuch {attempts}/{max_retries}) "
+                        "-> direkt in Backend-Retry (0 QA/Sec/Int LLM-Calls)"
+                    )
+                    return {
+                        "qa_security_report": {
+                            "status_str": "changes_requested",
+                            "summary": (
+                                f"Early-Exit Pytest Gate (attempt {attempts}/{max_retries}): "
+                                f"{pytest_res.get('summary', 'tests failed')}"
+                            ),
+                            "security_risks": [],
+                            "recommended_tests": [],
+                            "pytest_execution": pytest_res,
+                        }
+                    }
+
             qa_rep = run_qa_test_execution(
                 architecture_report=arch_rep,
                 target_file=target_file,

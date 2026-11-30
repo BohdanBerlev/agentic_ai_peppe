@@ -71,6 +71,17 @@ def get_chat_model(
         if role == "worker" and os.getenv("LLM_WORKER_MODEL"):
             model_name = os.getenv("LLM_WORKER_MODEL", settings.llm_model)
             num_ctx = int(os.getenv("LLM_WORKER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
+        elif role == "reviewer":
+            model_name = (
+                os.getenv("LLM_REVIEWER_MODEL")
+                or os.getenv("LLM_WORKER_MODEL")
+                or settings.llm_model
+            )
+            num_ctx = int(
+                os.getenv("LLM_REVIEWER_NUM_CTX")
+                or os.getenv("LLM_WORKER_NUM_CTX")
+                or os.getenv("LLM_NUM_CTX", "8192")
+            )
         elif os.getenv("LLM_PLANNER_MODEL"):
             model_name = os.getenv("LLM_PLANNER_MODEL", settings.llm_model)
             num_ctx = int(os.getenv("LLM_PLANNER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
@@ -85,6 +96,7 @@ def get_chat_model(
             client_kwargs={"timeout": settings.llm_timeout_seconds},
             num_ctx=num_ctx,
             num_predict=settings.llm_max_output_tokens,
+            keep_alive=os.getenv("OLLAMA_KEEP_ALIVE", "15m"),
             reasoning=False if json_mode and reasoning is None else reasoning,
             format="json" if json_mode else None,
         )

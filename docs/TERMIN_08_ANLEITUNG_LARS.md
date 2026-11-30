@@ -79,3 +79,21 @@ $env:LLM_WORKER_NUM_CTX="24576"
 $env:LLM_MAX_OUTPUT_TOKENS="4096"
 .\.venv\Scripts\python.exe scripts/run_t8_cr02_delivery.py
 ```
+
+### Hardware-optimiertes Profil für Lars (64 GB RAM + RTX A2000 8 GB VRAM)
+Für künftige Läufe hält dieses 3-Rollen-Profil das 35B-Modell aus der Retry-Schleife heraus: `agy-planner-35b` läuft nur einmalig für PO/PM/AE/SA, während Worker (`backend_agent`) und Reviewer (QA/Security/Integration) durchgehend auf dem GPU-residenten `qwen3.5:9b` bleiben (`0` 35B-Swaps in der Schleife + Early-Exit Pytest Gate spart 3 LLM-Calls pro Fehlversuch):
+
+```powershell
+$env:OLLAMA_MAX_LOADED_MODELS="1"
+$env:OLLAMA_KEEP_ALIVE="15m"
+$env:LLM_PROVIDER="ollama"
+$env:LLM_MODEL="qwen3.5:9b"
+$env:LLM_PLANNER_MODEL="agy-planner-35b"
+$env:LLM_WORKER_MODEL="qwen3.5:9b"
+$env:LLM_REVIEWER_MODEL="qwen3.5:9b"
+$env:LLM_NUM_CTX="16384"
+$env:LLM_WORKER_NUM_CTX="32768"
+$env:LLM_TEMPERATURE="0.0"
+$env:LLM_TIMEOUT_SECONDS="300"
+$env:LLM_MAX_OUTPUT_TOKENS="4096"
+```

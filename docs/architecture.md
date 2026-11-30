@@ -56,6 +56,6 @@ flowchart TD
 
 - Alle Agenten nutzen ausschließlich `src/llm/factory.py`.
 - Unterstützte Provider per `.env`:
-  - `ollama` (lokal, z. B. `qwen3:4b`, `qwen3.5:9b` sowie von **Lars Boos** zusätzlich auf unsere Projektcases feingetunte Dual-Model-Pipeline: **`agy-planner-35b`** [Basis `qwen3.5:35b`, `num_ctx=16384`, Planner/Review für PO, PM, AE, SA, QA, Security, Integration] + **`agy-coder-7b`** [Basis `qwen2.5-coder:7b`, `num_ctx=24576`, Worker/Code-Synthese im `backend_agent`] zur gezielten Trennung von Planung/Review und Code-Generierung)
+  - `ollama` (lokal, z. B. `qwen3:4b`, `qwen3.5:9b` sowie von **Lars Boos** zusätzlich auf unsere Projektcases feingetunte Dual-Model-Pipeline auf seiner Workstation mit **64 GB RAM + NVIDIA RTX A2000 8 GB VRAM**: 3-Rollen-Routing in `src/llm/factory.py` über `role="planner"` [`agy-planner-35b`, `num_ctx=16384` für PO/PM/AE/SA], `role="worker"` [`qwen3.5:9b` bzw. `agy-coder-7b`, `num_ctx=32768` für `backend_agent`] und `role="reviewer"` [GPU-residentes ≤ 8 GB VRAM-Modell ohne 35B-Swapping für QA/Security/Integration], ergänzt um `OLLAMA_KEEP_ALIVE=15m`, `json_mode=True` auf allen Vorstufen-Agenten und ein deterministisches **Early-Exit Pytest Gate** vor den Review-LLM-Calls bei Fehlversuchen)
   - `openai_compatible` (vorgesehen für HAW ICC)
   - `google` (`gemini-3.8-flash` über `langchain-google-genai`, deklariert in `requirements.txt`): Wird von David genutzt, da nach Laptop-Wechsel (HP Envy x360) lokale Modelle hardwareseitig nicht lauffähig sind und der HAW-ICC-Endpunkt noch nicht freigeschaltet wurde.
