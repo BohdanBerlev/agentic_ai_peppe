@@ -520,17 +520,17 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
   transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .markdown-preview {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border);
-  padding: 16px;
-  border-radius: 12px;
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-  white-space: pre-wrap;
-  max-height: 350px;
+  max-height: 72vh;
+  min-height: 420px;
   overflow-y: auto;
-  color: #cbd5e1;
-  line-height: 1.5;
+  white-space: normal;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  padding: 20px;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .copy-btn {
   background: var(--emerald);
@@ -1335,6 +1335,76 @@ function renderCosts() {
   });
 }
 
+function renderMarkdownToHtml(mdText) {
+  const lines = String(mdText || '').split('\n');
+  let html = '';
+  let inTable = false;
+  let tableRows = [];
+  
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    let trimmed = line.trim();
+    
+    if (trimmed.startsWith('> [!CAUTION]')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      let content = escapeHtml(trimmed.replace(/^> \[\!CAUTION\]\s*/, ''));
+      html += '<div style=\'background: rgba(239, 68, 68, 0.15); border-left: 4px solid #ef4444; padding: 12px 16px; margin: 10px 0; border-radius: 8px; color: #f87171;\'><strong>CAUTION:</strong> ' + content + '</div>';
+    } else if (trimmed.startsWith('> [!WARNING]')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      let content = escapeHtml(trimmed.replace(/^> \[\!WARNING\]\s*/, ''));
+      html += '<div style=\'background: rgba(245, 158, 11, 0.15); border-left: 4px solid #f59e0b; padding: 12px 16px; margin: 10px 0; border-radius: 8px; color: #fbbf24;\'><strong>WARNING:</strong> ' + content + '</div>';
+    } else if (trimmed.startsWith('> [!NOTE]')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      let content = escapeHtml(trimmed.replace(/^> \[\!NOTE\]\s*/, ''));
+      html += '<div style=\'background: rgba(56, 189, 248, 0.15); border-left: 4px solid #38bdf8; padding: 12px 16px; margin: 10px 0; border-radius: 8px; color: #38bdf8;\'><strong>NOTE:</strong> ' + content + '</div>';
+    } else if (trimmed.startsWith('#### ')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      html += '<h4 style=\'font-size: 14px; color: var(--indigo); margin: 12px 0 6px 0;\'>' + escapeHtml(trimmed.replace(/^####\s+/, '')) + '</h4>';
+    } else if (trimmed.startsWith('### ')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      html += '<h3 style=\'font-size: 15px; color: var(--accent); margin: 14px 0 6px 0;\'>' + escapeHtml(trimmed.replace(/^###\s+/, '')) + '</h3>';
+    } else if (trimmed.startsWith('## ')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      html += '<h2 style=\'font-size: 16px; color: var(--accent); margin: 16px 0 8px 0;\'>' + escapeHtml(trimmed.replace(/^##\s+/, '')) + '</h2>';
+    } else if (trimmed.startsWith('# ')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      html += '<h1 style=\'font-size: 18px; color: var(--text); margin: 18px 0 10px 0;\'>' + escapeHtml(trimmed.replace(/^#\s+/, '')) + '</h1>';
+    } else if (trimmed.startsWith('|')) {
+      if (trimmed.includes('---')) continue;
+      inTable = true;
+      let cols = trimmed.split('|').map(c => c.trim()).filter(Boolean);
+      tableRows.push(cols);
+    } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      let itemText = escapeHtml(trimmed.replace(/^[-*]\s+/, ''));
+      itemText = itemText.replace(/\*\*(.*?)\*\*/g, '<strong style=\'color: var(--text);\'>$1</strong>');
+      itemText = itemText.replace(/`([^`]+)`/g, '<code style=\'background: rgba(56, 189, 248, 0.1); padding: 2px 6px; border-radius: 4px; font-family: monospace; color: var(--accent);\'>$1</code>');
+      html += '<div style=\'margin: 4px 0; padding-left: 16px; display: flex; gap: 8px; align-items: baseline;\'><span style=\'color: var(--accent);\'>•</span><span>' + itemText + '</span></div>';
+    } else if (trimmed) {
+      if (inTable) { html += flushTable(); inTable = false; }
+      let para = escapeHtml(trimmed);
+      para = para.replace(/\*\*(.*?)\*\*/g, '<strong style=\'color: var(--text);\'>$1</strong>');
+      para = para.replace(/`([^`]+)`/g, '<code style=\'background: rgba(56, 189, 248, 0.1); padding: 2px 6px; border-radius: 4px; font-family: monospace; color: var(--accent);\'>$1</code>');
+      html += '<div style=\'margin: 6px 0; line-height: 1.6;\'>' + para + '</div>';
+    } else {
+      if (inTable) { html += flushTable(); inTable = false; }
+    }
+  }
+  if (inTable) { html += flushTable(); }
+  return html;
+
+  function flushTable() {
+    if (tableRows.length === 0) return '';
+    let ths = tableRows[0].map(c => '<th style=\'padding: 10px 14px; border-bottom: 1px solid var(--border); background: rgba(30, 41, 59, 0.8); text-align: left; font-size: 12px; color: var(--text-muted);\'>' + escapeHtml(c) + '</th>').join('');
+    let bodyRows = tableRows.slice(1).map(row => {
+      let tds = row.map(c => '<td style=\'padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px;\'>' + escapeHtml(c) + '</td>').join('');
+      return '<tr>' + tds + '</tr>';
+    }).join('');
+    tableRows = [];
+    return '<div style=\'overflow-x: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: 8px;\'><table style=\'width: 100%; border-collapse: collapse;\'><thead><tr>' + ths + '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>';
+  }
+}
+
 function renderExperiment() {
   const clientVal = document.getElementById('clientSelect').value;
   const runId = document.getElementById('runSelect').value;
@@ -1343,8 +1413,8 @@ function renderExperiment() {
 
   const briefingEl = document.getElementById('briefing');
   let dynamicRunMd = '';
-  const stepsText = (run.steps || []).map(s => `- **${s.agent}** (${s.role}): ${s.status || 'ok'} in ${s.duration_seconds || 0}s (${s.estimated_cost_credits || 0} Cr.)`).join('\n') || '- No step details recorded';
-  dynamicRunMd = `# Run Briefing: ${run.task_id || 'Task'} (${(run.workflow_id || '').slice(0, 8)})
+  const stepsText = (run.steps || []).map(s => `- **${s.agent}** (${s.role}): ${s.status || 'ok'} in ${s.duration_seconds || 0}s (${s.estimated_cost_credits || 0} Cr.)`).join('\n') || '- Keine Einzelschritte aufgezeichnet';
+  dynamicRunMd = `# Ausführungs-Briefing (Run): ${run.task_id || 'Aufgabe'} (${(run.workflow_id || '').slice(0, 8)})
 
 - **Project:** ${run.project_id || clientVal}
 - **Session:** ${run.session || 'session-01'}
@@ -1362,30 +1432,8 @@ ${stepsText}`;
   const mdSourceLabel = run.briefing_file ? ('📄 ' + run.briefing_file) : '⚙️ Dynamisch aus Trace erzeugt (kein .md-Briefing hinterlegt)';
   window._ACTIVE_BRIEFING_MD = mdText;
 
-  const lines = mdText.split('\n');
-  let htmlBuf = `<div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border);">${escapeHtml(mdSourceLabel)}</div>`;
-  lines.forEach(line => {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('> [!CAUTION]')) {
-      const content = trimmed.replace(/^> \[!CAUTION\]\s*/, '');
-      htmlBuf += `<div style="background:rgba(239,68,68,0.15); border-left:4px solid #ef4444; padding:8px 12px; margin:6px 0; border-radius:4px; color:#f87171;"><strong>CAUTION:</strong> ${escapeHtml(content)}</div>`;
-    } else if (trimmed.startsWith('> [!WARNING]')) {
-      const content = trimmed.replace(/^> \[!WARNING\]\s*/, '');
-      htmlBuf += `<div style="background:rgba(245,158,11,0.15); border-left:4px solid #f59e0b; padding:8px 12px; margin:6px 0; border-radius:4px; color:#fbbf24;"><strong>WARNING:</strong> ${escapeHtml(content)}</div>`;
-    } else if (trimmed.startsWith('> [!NOTE]')) {
-      const content = trimmed.replace(/^> \[!NOTE\]\s*/, '');
-      htmlBuf += `<div style="background:rgba(56,189,248,0.15); border-left:4px solid #38bdf8; padding:8px 12px; margin:6px 0; border-radius:4px; color:#38bdf8;"><strong>NOTE:</strong> ${escapeHtml(content)}</div>`;
-    } else if (trimmed.startsWith('# ')) {
-      htmlBuf += `<h2 style="font-size:15px; color:var(--accent); margin:10px 0 6px 0;">${escapeHtml(trimmed.replace(/^#\s+/, ''))}</h2>`;
-    } else if (trimmed.startsWith('### ')) {
-      htmlBuf += `<h4 style="font-size:13px; color:var(--indigo); margin:8px 0 4px 0;">${escapeHtml(trimmed.replace(/^###\s+/, ''))}</h4>`;
-    } else if (trimmed.startsWith('- ')) {
-      htmlBuf += `<div style="margin:2px 0; padding-left:12px;">• ${escapeHtml(trimmed.replace(/^-\s+/, ''))}</div>`;
-    } else if (trimmed) {
-      htmlBuf += `<div style="margin:4px 0;">${escapeHtml(trimmed)}</div>`;
-    }
-  });
-  briefingEl.innerHTML = htmlBuf;
+  const headerBadgeHtml = '<div style=\'font-size: 11px; color: var(--text-muted); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border);\'>' + escapeHtml(mdSourceLabel) + '</div>';
+  briefingEl.innerHTML = headerBadgeHtml + renderMarkdownToHtml(mdText);
 
   const r02Table = document.getElementById('r02-table');
   r02Table.innerHTML = '';

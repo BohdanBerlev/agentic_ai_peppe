@@ -48,6 +48,7 @@ def test_dashboard_ui_javascript_syntax_and_bindings() -> None:
     assert "gpt-4o" not in js_code, "JS must display real model names from traces, never hardcoded gpt-4o"
     assert "claude" not in js_code.lower(), "JS must never hardcode Claude as fallback model"
     assert "anthropic" not in js_code.lower(), "JS must never hardcode Anthropic as fallback provider"
+    assert "renderMarkdownToHtml" in js_code, "JS must include full Markdown-to-HTML renderer for .md briefings"
 
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tmp:
         tmp.write(js_code)
