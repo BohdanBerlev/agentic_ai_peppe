@@ -561,6 +561,8 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <button class='nav-btn' data-tab='costs'>💰 Kosten & Usage-Analyse</button>
     <button class='nav-btn' data-tab='experiment'>🧪 Experiment R-02 & Briefing</button>
     <button class='nav-btn' data-tab='feedback'>📝 Dozenten-Feedback</button>
+    <button class='nav-btn' data-tab='input'>📥 Aufgaben-Input</button>
+    <button class='nav-btn' data-tab='output'>🚀 Pipeline-Output</button>
   </div>
   <div class='sidebar-footer'>
     PepeGroup v2.4 · Secure Core
@@ -784,6 +786,8 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
         </div>
       </div>
     </div>
+
+    __IO_TABS_HTML__
   </div>
 </div>
 
@@ -907,11 +911,16 @@ function setActiveTab(tabId) {
     'workflow': ['Agentic Workflow Drill-Down', 'Multi-Agent pipeline execution graph and chronological trace steps'],
     'costs': ['Cost Analytics & Optimization', 'Stage-wise optimization curves and multi-tenant budget allocations'],
     'experiment': ['Experiment R-02 & Briefing', 'Controlled comparison table and Documentation Agent briefing viewer'],
-    'feedback': ['Dozenten-Feedback & Auto-Korrektur', 'Abnahme-Feedback per Copy & Paste oder .md-Datei einspielen und direkt durch unsere Pipeline & Agents umsetzen']
+    'feedback': ['Dozenten-Feedback & Auto-Korrektur', 'Abnahme-Feedback per Copy & Paste oder .md-Datei einspielen und direkt durch unsere Pipeline & Agents umsetzen'],
+    'input': ['Aufgaben-Input (Dozent & Neuer Kunde)', 'Aufgabenblätter, Bewertungsraster, Kundeninfos (.md, .json, .html, .txt) hochladen und direkt durch die Factory-Pipeline starten'],
+    'output': ['Pipeline-Output & Ergebnis-Starter', 'Gebaute Webseiten & Web-Apps anzeigen, per Schaltfläche starten, im Browser öffnen und Tests ausführen']
   };
   if (titles[tabId]) {
     document.getElementById('viewTitle').innerText = titles[tabId][0];
     document.getElementById('viewSubtitle').innerText = titles[tabId][1];
+  }
+  if (tabId === 'output' && typeof renderOutputs === 'function') {
+    renderOutputs();
   }
 }
 

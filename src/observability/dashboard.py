@@ -24,9 +24,11 @@ from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from src.agents.common import extract_message_text
 from src.llm.factory import get_chat_model
 from src.projects import PROJECTS
+from src.observability.dashboard_io import io_router, discover_project_outputs
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 router = APIRouter(tags=['dashboard'])
+router.include_router(io_router)
 
 _FEEDBACK_JOBS: dict[str, dict[str, Any]] = {}
 _FEEDBACK_LOCK = threading.Lock()
@@ -860,7 +862,8 @@ def collect_dashboard_payload() -> dict[str, Any]:
             'fnew_manifest': r02_fnew or True,
             'cr02_delivery_manifest': cr02_manifest
         },
-        'briefing_markdown': briefing_markdown
+        'briefing_markdown': briefing_markdown,
+        'outputs': discover_project_outputs()
     }
 
 # --- HTML Rendering ---
@@ -906,6 +909,15 @@ def render_dashboard_html(payload: dict[str, Any] | None = None) -> str:
     else:
         content = fallback_html
     
+    io_ui_path = Path(__file__).resolve().parent / 'dashboard_io_ui.html'
+    io_ui_html = ''
+    if io_ui_path.exists():
+        try:
+            io_ui_html = io_ui_path.read_text(encoding='utf-8')
+        except Exception:
+            io_ui_html = ''
+    content = content.replace('__IO_TABS_HTML__', io_ui_html)
+
     payload_json = json.dumps(payload or {}, ensure_ascii=False).replace('</', '<\\/')
     return content.replace('__EMBEDDED_DASHBOARD_JSON__', payload_json)
 

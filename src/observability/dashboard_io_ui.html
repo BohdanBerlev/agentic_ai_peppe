@@ -1,0 +1,430 @@
+<div id='input' class='tab-content'>
+  <div class='card'>
+    <div class='card-header' style='display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;'>
+      <h2 style='font-size: 1.25rem; font-weight: 600; color: var(--text); margin: 0;'>Aufgaben-Input (Dozent & Neuer Kunde)</h2>
+      <span class='pill' style='background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3);'>Pipeline Ingestion</span>
+    </div>
+
+    <div style='display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;'>
+      <div>
+        <label for='ioSessionInput' style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Session</label>
+        <input list='sessionList' id='ioSessionInput' class='run-select' value='session-09' style='width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem;' placeholder='Session auswählen'>
+        <datalist id='sessionList'>
+          <option value='session-03'>
+          <option value='session-04'>
+          <option value='session-05'>
+          <option value='session-06'>
+          <option value='session-07'>
+          <option value='session-08'>
+          <option value='session-09'>
+          <option value='session-10'>
+        </datalist>
+      </div>
+
+      <div>
+        <label for='ioProjectSelect' style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Kunde / Projekt</label>
+        <select id='ioProjectSelect' class='run-select' onchange='toggleNewClientFields()' style='width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem;'>
+          <option value='client-02'>HansePack (client-02)</option>
+          <option value='client-01'>Nordwerk (client-01)</option>
+          <option value='__new__'>➕ Neuer Kunde anlegen</option>
+        </select>
+      </div>
+    </div>
+
+    <div style='margin-bottom: 1.25rem;'>
+      <label for='ioTaskId' style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Task-ID (optional)</label>
+      <input type='text' id='ioTaskId' placeholder='z.B. T9-START' style='width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem;'>
+    </div>
+
+    <div id='ioNewClientFields' style='display: none; background: rgba(30, 41, 59, 0.4); border: 1px dashed var(--amber); padding: 1.25rem; border-radius: 8px; margin-bottom: 1.25rem;'>
+      <h3 style='font-size: 1rem; color: var(--amber); margin-top: 0; margin-bottom: 1rem;'>Neuen Kunden / Projekt konfigurieren</h3>
+      <div style='display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;'>
+        <div>
+          <label for='ioNewProjectId' style='display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;'>Neue Projekt-ID</label>
+          <input type='text' id='ioNewProjectId' placeholder='z.B. client-03' style='width: 100%; padding: 0.5rem 0.75rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.85rem;'>
+        </div>
+        <div>
+          <label for='ioCustomerName' style='display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;'>Kundenname</label>
+          <input type='text' id='ioCustomerName' placeholder='z.B. Muster GmbH' style='width: 100%; padding: 0.5rem 0.75rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.85rem;'>
+        </div>
+        <div>
+          <label for='ioTargetDir' style='display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;'>Zielordner</label>
+          <input type='text' id='ioTargetDir' placeholder='z.B. client-03-app' style='width: 100%; padding: 0.5rem 0.75rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.85rem;'>
+        </div>
+      </div>
+    </div>
+
+    <div style='margin-bottom: 1.25rem;'>
+      <label style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Dokumente & Fixtures (Bewertungsraster, Aufgabenblatt, etc.)</label>
+      <div id='ioDropZone' onclick="document.getElementById('ioFilesInput').click()" style='border: 2px dashed var(--border); border-radius: 12px; padding: 2rem; text-align: center; background: rgba(15, 23, 42, 0.4); cursor: pointer; transition: all 0.2s ease;'>
+        <div style='font-size: 2rem; margin-bottom: 0.5rem;'>📁</div>
+        <div style='color: var(--text); font-weight: 500; margin-bottom: 0.25rem;'>Dateien hierher ziehen oder klicken zum Auswählen</div>
+        <div style='font-size: 0.8rem; color: var(--text-muted);'>Unterstützt: .md, .txt, .json, .html, .csv, .yaml, .yml, .py, .css, .js (Mehrfachauswahl möglich)</div>
+      </div>
+      <input type='file' id='ioFilesInput' multiple accept='.md,.txt,.json,.html,.htm,.csv,.yaml,.yml,.py,.css,.js' style='display:none;' onchange='handleInputFiles(this.files)'>
+      <div id='ioFileList' style='margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;'></div>
+    </div>
+
+    <div style='margin-bottom: 1.5rem;'>
+      <label for='ioNotesTextarea' style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Zusätzliche Anweisungen / Task-Text</label>
+      <textarea id='ioNotesTextarea' rows='4' placeholder='Zusätzliche Instruktionen für die Code-Generierung eingeben...' style='width: 100%; padding: 0.75rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem; resize: vertical;'></textarea>
+    </div>
+
+    <div style='display: flex; gap: 1rem; align-items: center;'>
+      <button onclick='submitInstructorInput()' class='run-select' style='background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;'>🚀 Dokumente einspielen & Pipeline starten</button>
+      <button onclick='clearInputForm()' class='close-btn' style='background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); padding: 0.75rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer;'>Leeren</button>
+    </div>
+
+    <div id='ioInputStatusBox' style='margin-top: 1.5rem;'></div>
+  </div>
+</div>
+
+<div id='output' class='tab-content'>
+  <div class='card'>
+    <div class='card-header' style='display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;'>
+      <div>
+        <h2 style='font-size: 1.25rem; font-weight: 600; color: var(--text); margin: 0 0 0.25rem 0;'>Gebaute Kundenprojekte & Pipeline-Outputs</h2>
+        <p style='color: var(--text-muted); font-size: 0.875rem; margin: 0;'>Übersicht aller generierten Webanwendungen und statischen Webseiten</p>
+      </div>
+      <button onclick='refreshOutputs()' class='run-select' style='background: rgba(16, 185, 129, 0.15); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.3); padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;'>🔄 Aktualisieren</button>
+    </div>
+
+    <div id='ioOutputsGrid' style='display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;'>
+      <div style='grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);'>Lade Outputs...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+if (typeof window._ioUploadedDocs === 'undefined') {
+  window._ioUploadedDocs = [];
+}
+
+if (typeof window.escapeHtml !== 'function') {
+  window.escapeHtml = function(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  };
+}
+
+function toggleNewClientFields() {
+  const select = document.getElementById('ioProjectSelect');
+  const fields = document.getElementById('ioNewClientFields');
+  if (select && fields) {
+    if (select.value === '__new__') {
+      fields.style.display = 'block';
+    } else {
+      fields.style.display = 'none';
+    }
+  }
+}
+
+function handleInputFiles(fileList) {
+  if (!fileList) return;
+  for (let i = 0; i < fileList.length; i++) {
+    const f = fileList[i];
+    window._ioUploadedDocs.push(f);
+  }
+  renderUploadedFileChips();
+}
+
+function renderUploadedFileChips() {
+  const listEl = document.getElementById('ioFileList');
+  if (!listEl) return;
+  if (!window._ioUploadedDocs || window._ioUploadedDocs.length === 0) {
+    listEl.innerHTML = '';
+    return;
+  }
+  let html = '';
+  window._ioUploadedDocs.forEach((f, idx) => {
+    const sizeKb = Math.round(f.size / 1024);
+    html += '<div style="display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); padding: 0.5rem 0.75rem; border-radius: 6px;">' +
+      '<div style="display: flex; align-items: center; gap: 0.5rem; overflow: hidden;">' +
+      '<span style="font-size: 1rem;">📄</span>' +
+      '<span style="color: var(--text); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px;">' + window.escapeHtml(f.name) + '</span>' +
+      '<span style="color: var(--text-muted); font-size: 0.75rem;">(' + sizeKb + ' KB)</span>' +
+      '</div>' +
+      '<button onclick="removeUploadedFile(' + idx + ')" class="close-btn" style="background: none; border: none; color: var(--amber); cursor: pointer; font-size: 1rem; padding: 0.2rem 0.4rem;">✕</button>' +
+      '</div>';
+  });
+  listEl.innerHTML = html;
+}
+
+function removeUploadedFile(idx) {
+  if (window._ioUploadedDocs && idx >= 0 && idx < window._ioUploadedDocs.length) {
+    window._ioUploadedDocs.splice(idx, 1);
+    renderUploadedFileChips();
+  }
+}
+
+function clearInputForm() {
+  window._ioUploadedDocs = [];
+  renderUploadedFileChips();
+  const sessionInput = document.getElementById('ioSessionInput');
+  if (sessionInput) sessionInput.value = 'session-09';
+  const projectSelect = document.getElementById('ioProjectSelect');
+  if (projectSelect) {
+    projectSelect.value = 'client-02';
+    toggleNewClientFields();
+  }
+  const taskId = document.getElementById('ioTaskId');
+  if (taskId) taskId.value = '';
+  const notes = document.getElementById('ioNotesTextarea');
+  if (notes) notes.value = '';
+  const statusBox = document.getElementById('ioInputStatusBox');
+  if (statusBox) statusBox.innerHTML = '';
+  const newProjId = document.getElementById('ioNewProjectId');
+  if (newProjId) newProjId.value = '';
+  const custName = document.getElementById('ioCustomerName');
+  if (custName) custName.value = '';
+  const targetDir = document.getElementById('ioTargetDir');
+  if (targetDir) targetDir.value = '';
+}
+
+async function submitInstructorInput() {
+  const session = document.getElementById('ioSessionInput') ? document.getElementById('ioSessionInput').value : 'session-09';
+  const projectSelect = document.getElementById('ioProjectSelect');
+  const projectVal = projectSelect ? projectSelect.value : 'client-02';
+  const taskId = document.getElementById('ioTaskId') ? document.getElementById('ioTaskId').value : '';
+  const notes = document.getElementById('ioNotesTextarea') ? document.getElementById('ioNotesTextarea').value : '';
+  
+  let payload = {
+    session: session,
+    project_id: projectVal,
+    task_id: taskId,
+    notes: notes
+  };
+
+  if (projectVal === '__new__') {
+    payload.project_id = document.getElementById('ioNewProjectId') ? document.getElementById('ioNewProjectId').value : 'client-new';
+    payload.customer_name = document.getElementById('ioCustomerName') ? document.getElementById('ioCustomerName').value : '';
+    payload.target_dir = document.getElementById('ioTargetDir') ? document.getElementById('ioTargetDir').value : '';
+  }
+
+  const statusBox = document.getElementById('ioInputStatusBox');
+  if (statusBox) {
+    statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; color: #3b82f6; display: flex; align-items: center; gap: 0.75rem;">' +
+      '<div style="width: 16px; height: 16px; border: 2px solid #3b82f6; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>' +
+      '<span>Pipeline wird gestartet & Dokumente werden eingespielt...</span>' +
+      '</div>';
+  }
+
+  try {
+    const formData = new FormData();
+    formData.append('payload', JSON.stringify(payload));
+    if (window._ioUploadedDocs && window._ioUploadedDocs.length > 0) {
+      window._ioUploadedDocs.forEach(file => {
+        formData.append('files', file);
+      });
+    }
+
+    const res = await fetch('/api/dashboard/input', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    
+    if (data.job_id) {
+      pollInputJobStatus(data.job_id);
+    } else {
+      throw new Error(data.error || 'Fehler beim Starten des Jobs');
+    }
+  } catch (err) {
+    if (statusBox) {
+      statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; color: #ef4444;">Fehler: ' + window.escapeHtml(err.message) + '</div>';
+    }
+  }
+}
+
+function pollInputJobStatus(jobId) {
+  const statusBox = document.getElementById('ioInputStatusBox');
+  const interval = setInterval(async () => {
+    try {
+      const res = await fetch('/api/dashboard/input/' + jobId);
+      const data = await res.json();
+      if (data.status === 'completed') {
+        clearInterval(interval);
+        if (statusBox) {
+          statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; color: var(--emerald); display: flex; justify-content: space-between; align-items: center;">' +
+            '<span>✅ Pipeline erfolgreich abgeschlossen!</span>' +
+            '<button onclick="switchTab(\'output\'); refreshOutputs();" class="run-select" style="background: var(--emerald); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer;">Zum Output-Tab ➔</button>' +
+            '</div>';
+        }
+        refreshOutputs();
+      } else if (data.status === 'failed') {
+        clearInterval(interval);
+        if (statusBox) {
+          statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; color: #ef4444;">❌ Pipeline fehlgeschlagen: ' + window.escapeHtml(data.error || 'Unbekannter Fehler') + '</div>';
+        }
+      } else {
+        if (statusBox) {
+          statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; color: #3b82f6; display: flex; align-items: center; gap: 0.75rem;">' +
+            '<div style="width: 16px; height: 16px; border: 2px solid #3b82f6; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>' +
+            '<span>Pipeline läuft... (' + window.escapeHtml(data.status || 'in_progress') + ')</span>' +
+            '</div>';
+        }
+      }
+    } catch (e) {
+      console.error('Polling error:', e);
+    }
+  }, 3000);
+}
+
+async function refreshOutputs() {
+  const grid = document.getElementById('ioOutputsGrid');
+  if (!grid) return;
+  grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);">Lade Outputs...</div>';
+  try {
+    const res = await fetch('/api/dashboard/outputs');
+    const data = await res.json();
+    renderOutputs(data.outputs || data || []);
+  } catch (err) {
+    grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #ef4444;">Fehler beim Laden der Outputs: ' + window.escapeHtml(err.message) + '</div>';
+  }
+}
+
+function renderOutputs(outputsList) {
+  const grid = document.getElementById('ioOutputsGrid');
+  if (!grid) return;
+  if (!outputsList || outputsList.length === 0) {
+    grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);">Keine gebauten Outputs gefunden. Starten Sie die Pipeline im Input-Tab.</div>';
+    return;
+  }
+
+  let html = '';
+  outputsList.forEach(item => {
+    const pid = window.escapeHtml(item.project_id || item.id);
+    const cname = window.escapeHtml(item.customer_name || item.name || pid);
+    const otype = window.escapeHtml(item.output_type || 'Statische Webseite (HTML)');
+    const entry = window.escapeHtml(item.entry_file || 'index.html');
+    const cmd = window.escapeHtml(item.launch_command || 'python -m http.server 8000');
+    const isRunning = item.is_running === true;
+    const runUrl = item.url || '';
+    const hasTests = item.has_tests === true;
+    
+    let detectedFilesHtml = '';
+    if (item.detected_files && Array.isArray(item.detected_files)) {
+      item.detected_files.forEach(f => {
+        detectedFilesHtml += '<span class="pill" style="background: rgba(30, 41, 59, 0.8); color: var(--text-muted); font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px;">' + window.escapeHtml(f) + '</span>';
+      });
+    }
+
+    let primaryBtnText = otype.includes('FastAPI') || otype.includes('App') ? '🚀 App starten & öffnen' : '🌐 Webseite öffnen';
+    if (isRunning && runUrl) {
+      primaryBtnText = '🌐 App im Tab öffnen';
+    }
+
+    html += '<div class="card" style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">' +
+      '<div>' +
+      '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">' +
+      '<div>' +
+      '<h3 style="font-size: 1.1rem; font-weight: 600; color: var(--text); margin: 0 0 0.2rem 0;">' + cname + '</h3>' +
+      '<span style="font-size: 0.8rem; color: var(--text-muted);">ID: ' + pid + '</span>' +
+      '</div>' +
+      '<span class="pill" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 6px;">' + otype + '</span>' +
+      '</div>' +
+      '<div style="margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--text-muted);"><strong>Entry:</strong> <span style="color: var(--text);">' + entry + '</span></div>' +
+      '<div style="margin-bottom: 0.75rem;"><div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.2rem;">Launch Command:</div><div style="background: rgba(0,0,0,0.4); padding: 0.4rem 0.6rem; border-radius: 6px; font-family: monospace; font-size: 0.8rem; color: var(--amber); overflow-x: auto;">' + cmd + '</div></div>' +
+      (detectedFilesHtml ? '<div style="margin-bottom: 0.75rem;"><div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.3rem;">Erkannte Dateien:</div><div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">' + detectedFilesHtml + '</div></div>' : '') +
+      '</div>' +
+      '<div>' +
+      '<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05);">' +
+      '<span style="font-size: 0.8rem; color: var(--text-muted);">Status:</span>' +
+      '<span class="pill" style="background: ' + (isRunning ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)') + '; color: ' + (isRunning ? 'var(--emerald)' : 'var(--text-muted)') + '; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 4px;">' + (isRunning ? '🟢 Läuft' : '⚪ Gestoppt') + '</span>' +
+      '</div>' +
+      '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
+      '<button onclick="launchProjectOutput(\'' + pid + '\', \'' + (isRunning && runUrl ? 'open' : 'launch') + '\', \'' + runUrl + '\')" class="run-select" style="flex: 1; background: var(--emerald); color: white; border: none; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; text-align: center;">' + primaryBtnText + '</button>' +
+      (isRunning ? '<button onclick="launchProjectOutput(\'' + pid + '\', \'stop\')" class="close-btn" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">⏹️ Stoppen</button>' : '') +
+      (hasTests ? '<button onclick="launchProjectOutput(\'' + pid + '\', \'test\')" class="run-select" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">🧪 Tests</button>' : '') +
+      '</div>' +
+      '<pre id="ioConsole-' + pid + '" style="display: none; margin-top: 0.75rem; background: rgba(0,0,0,0.6); color: var(--emerald); padding: 0.5rem; border-radius: 6px; font-family: monospace; font-size: 0.75rem; max-height: 150px; overflow-y: auto;"></pre>' +
+      '</div>' +
+      '</div>';
+  });
+  grid.innerHTML = html;
+}
+
+async function launchProjectOutput(projectId, action, urlArg) {
+  if (action === 'open' && urlArg) {
+    window.open(urlArg, '_blank');
+    return;
+  }
+
+  if (action === 'test') {
+    const consoleEl = document.getElementById('ioConsole-' + projectId);
+    if (consoleEl) {
+      consoleEl.style.display = 'block';
+      consoleEl.textContent = 'Führe pytest aus...';
+    }
+  }
+
+  try {
+    const res = await fetch('/api/dashboard/output/launch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: projectId, action: action })
+    });
+    const data = await res.json();
+
+    if (action === 'test') {
+      const consoleEl = document.getElementById('ioConsole-' + projectId);
+      if (consoleEl) {
+        consoleEl.textContent = data.output || data.message || 'Tests abgeschlossen.';
+      }
+    } else if (data.url || data.preview_url) {
+      window.open(data.url || data.preview_url, '_blank');
+      refreshOutputs();
+    } else {
+      refreshOutputs();
+    }
+  } catch (err) {
+    alert('Aktion fehlgeschlagen: ' + err.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const dropZone = document.getElementById('ioDropZone');
+  if (dropZone) {
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = 'var(--emerald)';
+        dropZone.style.background = 'rgba(16, 185, 129, 0.05)';
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = 'var(--border)';
+        dropZone.style.background = 'rgba(15, 23, 42, 0.4)';
+      }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      handleInputFiles(files);
+    }, false);
+  }
+
+  if (typeof DATA !== 'undefined' && DATA.outputs) {
+    renderOutputs(DATA.outputs);
+  } else {
+    refreshOutputs();
+  }
+});
+</script>
+<style>
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
