@@ -88,7 +88,7 @@ Vollständige Einzelbuchungen ohne doppelte Stunden: **[`costs/usage.csv`](../co
 
 ## 5. Übergabe & Wahrer Abnahmestatus (`B6`, `D1`, `D2`, `HP-AC09`)
 
-- **Hinweis zum Dashboard:** `docs/dashboard/customer-agentic-dashboard.html` ist ein Team-Werkzeug. Dort angezeigte Rubrik-Punkte (z. B. „A1 (10/10)“) sind Selbsteinschätzung, keine Bewertung; maßgeblich sind diese Datei und die verlinkten Belege.
+- **Hinweis zum Dashboard:** `docs/dashboard/customer-agentic-dashboard.html` ist ein operatives Factory-Werkzeug für Projektleiter und Kunden (schnelles CI/CD, agiler Feedback-Flow, Kosten- & Dokumentationsübersicht) – kein Kundenprodukt und ohne Bonusanspruch; ausführliche Einordnung siehe [`docs/Review/Stellungnahme_Dashboard_und_CICD_Team_3.md`](../docs/Review/Stellungnahme_Dashboard_und_CICD_Team_3.md). Dort angezeigte Rubrik-Punkte (z. B. „A1 (10/10)“) sind Selbsteinschätzung, keine Bewertung; maßgeblich sind diese Datei und die verlinkten Belege.
 
 - **Übergabedokument im Produkt-Repo:** [`client-02-quotation/HANDOVER_HP_V2.md`](https://github.com/Vanitas50/client-02-quotation/blob/main/HANDOVER_HP_V2.md) & [`README.md`](https://github.com/Vanitas50/client-02-quotation/blob/main/README.md).
 - **Technischer Freigabestatus (Team 3):** `✅ Technisch freigegeben (Lars Boos, 2026-11-30, 68/68 Tests grün, Fresh-Clone & Live-uvicorn-Check Q12 verifiziert)` *(am Dual-Model-Release-Commit `9b0ea3e`, Tag `HP-V2-v1.0`)*.

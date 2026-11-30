@@ -1,0 +1,5 @@
+**Drei Prioritäten für Termin 8:**
+
+1. **Menschliche Freigaben besser absichern.** Eure Traces enden durchgehend mit `invalid_output` bzw. einer Empfehlung zur Eskalation, werden zum Teil aber anschließend als `approved` markiert. Dokumentiert konkret, welche Warnungen ein Mensch geprüft und warum er den Stand trotzdem freigegeben hat. Trennt außerdem geschätzte von tatsächlich gemessenen Review-Zeiten.
+2. **Nur eine Factory-Verbesserung gleichzeitig untersuchen.** Multi-File-Support und JSON-Repair-Retry sind zwei Eingriffe. Fixiert vorher einen wirksamen, unabhängigen R-02-Akzeptanztest und eine konsistente Regressionserwartung, damit ihr die Wirkung später belastbar messen könnt.
+3. **HP-V2 kontrolliert ausliefern.** Stellt für die neue Versandregel sicher, dass alle Kundenreferenzen, die Oberfläche und der JSON-Export übereinstimmen; dokumentiert Kosten, Gate und menschliche Freigabe am konkreten Release-Commit.
