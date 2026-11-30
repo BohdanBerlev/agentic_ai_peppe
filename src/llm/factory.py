@@ -158,14 +158,18 @@ def get_chat_model(
 
         # Gemeinsamer Thread-sicherer Rate-Limiter (max 15 RPM fuer Free-API, schuetzt auch parallele Fan-Out-Threads)
         rate_limiter = _get_shared_google_rate_limiter()
-        return ChatGoogleGenerativeAI(
-            model=model_name,
-            rate_limiter=rate_limiter,
-            temperature=settings.llm_temperature,
-            timeout=settings.llm_timeout_seconds,
-            max_retries=2,
-            api_key=api_key,
-        )
+        google_kwargs: dict[str, Any] = {
+            "model": model_name,
+            "rate_limiter": rate_limiter,
+            "temperature": settings.llm_temperature,
+            "timeout": settings.llm_timeout_seconds,
+            "max_output_tokens": settings.llm_max_output_tokens,
+            "max_retries": 2,
+            "api_key": api_key,
+        }
+        if json_mode:
+            google_kwargs["response_mime_type"] = "application/json"
+        return ChatGoogleGenerativeAI(**google_kwargs)
 
     raise ValueError(f"Unsupported LLM provider: {settings.llm_provider}")
 
