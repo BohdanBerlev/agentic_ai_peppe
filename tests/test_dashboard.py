@@ -74,3 +74,26 @@ def test_dashboard_chat_grounded_context_and_validation(monkeypatch) -> None:
     assert "45.000" in body["answer"]
     assert body["model"] == "mock-reviewer-llm"
     assert any("HansePack_Referenzfaelle.json" in s for s in body["sources"])
+
+
+def test_dashboard_multitenant_projects_and_sessions() -> None:
+    """Acceptance test: Dashboard payload must support multi-tenant projects (client-01 Nordwerk & client-02 HansePack)."""
+    payload = collect_dashboard_payload()
+
+    projects = payload.get("projects")
+    assert isinstance(projects, dict), "payload['projects'] must be a dict keyed by project_id"
+    assert "client-01" in projects and "client-02" in projects
+
+    req_by_proj = payload.get("requirements_by_project")
+    assert isinstance(req_by_proj, dict)
+    assert len(req_by_proj.get("client-01") or []) >= 2
+    assert len(req_by_proj.get("client-02") or []) >= 5
+
+    run_projects = {r.get("project_id") for r in payload.get("runs") or []}
+    assert "client-01" in run_projects, "Must include Nordwerk (client-01) traces from session-03..05"
+    assert "client-02" in run_projects, "Must include HansePack (client-02) traces from session-06..08"
+
+    by_project_costs = (payload.get("costs") or {}).get("by_project")
+    assert isinstance(by_project_costs, dict)
+    assert "client-01" in by_project_costs and "client-02" in by_project_costs
+
