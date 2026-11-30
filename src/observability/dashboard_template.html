@@ -256,9 +256,12 @@ select.run-select:focus {
 }
 .pipeline {
   display: flex;
-  gap: 12px;
+  flex-direction: row;
+  flex-wrap: nowrap;
   overflow-x: auto;
-  padding-bottom: 8px;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 10px;
   margin-bottom: 10px;
 }
 .step {
@@ -266,8 +269,8 @@ select.run-select:focus {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
-  min-width: 180px;
-  flex: 1;
+  min-width: 160px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -571,6 +574,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
         <option value='client-02'>client-02 · HansePack HP-V2</option>
         <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
       </select>
+      <select id="sessionSelect" class='run-select'><option value='all'>Alle Sessions</option></select>
       <select id='runSelect' class='run-select'></select>
     </div>
   </header>
@@ -737,11 +741,36 @@ function escapeHtml(str) {
   return String(str || '').replace(/[&<>'"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[m]));
 }
 
+function populateSessionSelect() {
+  const clientVal = document.getElementById('clientSelect').value;
+  const sessionSelect = document.getElementById('sessionSelect');
+  const currentVal = sessionSelect.value;
+  sessionSelect.innerHTML = "<option value='all'>Alle Sessions</option>";
+  const sessionsMap = DATA.sessions || {};
+  const sessionsList = Array.isArray(sessionsMap) ? sessionsMap : Object.values(sessionsMap);
+  const filteredSessions = sessionsList.filter(s => clientVal === 'all' || s.project_id === clientVal);
+  filteredSessions.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.session_id || s.id;
+    opt.innerText = `${s.session_id || s.id} · ${s.title || s.name || ''}`;
+    sessionSelect.appendChild(opt);
+  });
+  if ([...sessionSelect.options].some(o => o.value === currentVal)) {
+    sessionSelect.value = currentVal;
+  } else {
+    sessionSelect.value = 'all';
+  }
+}
+
 function getFilteredRuns() {
-  const val = document.getElementById('clientSelect').value;
+  const clientVal = document.getElementById('clientSelect').value;
+  const sessionVal = document.getElementById('sessionSelect').value;
   const runs = DATA.runs || [];
-  if (val === 'all') return runs;
-  return runs.filter(r => r.project_id === val);
+  return runs.filter(r => {
+    if (clientVal !== 'all' && r.project_id !== clientVal) return false;
+    if (sessionVal !== 'all' && (r.session || r.session_name) !== sessionVal) return false;
+    return true;
+  });
 }
 
 function populateRunSelect() {
@@ -755,12 +784,25 @@ function populateRunSelect() {
     runSelect.appendChild(opt);
     return;
   }
+  const grouped = {};
   runs.forEach(r => {
-    const opt = document.createElement('option');
-    opt.value = r.workflow_id || '';
-    const shortId = (r.workflow_id || '').slice(0, 8);
-    opt.innerText = `${escapeHtml(r.task_id)} · ${shortId} (${escapeHtml(r.project_id)}, ${r.calls || 0} calls)`;
-    runSelect.appendChild(opt);
+    const sess = r.session || r.session_name || 'session-01';
+    if (!grouped[sess]) grouped[sess] = [];
+    grouped[sess].push(r);
+  });
+  Object.keys(grouped).forEach(sess => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = sess;
+    grouped[sess].forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r.workflow_id || '';
+      const shortId = (r.workflow_id || '').slice(0, 8);
+      const sessStr = r.session || r.session_name || 'session-01';
+      const credsNum = Number(r.estimated_cost_credits || 0).toFixed(2);
+      opt.innerText = `[${sessStr}] ${r.task_id} · ${shortId} (${r.calls || 0} Calls, ${credsNum} Cr.)`;
+      optgroup.appendChild(opt);
+    });
+    runSelect.appendChild(optgroup);
   });
 }
 
@@ -832,7 +874,7 @@ function renderOverview() {
     <p><strong>Task ID:</strong> ${escapeHtml(run.task_id || '-')}</p>
     <p><strong>Project ID:</strong> ${escapeHtml(run.project_id || '-')}</p>
     <p><strong>Session:</strong> ${escapeHtml(run.session || 'session-01')}</p>
-    <p><strong>Model / Provider:</strong> ${escapeHtml(run.model || 'claude-3-5-sonnet')} / ${escapeHtml(run.provider || 'anthropic')}</p>
+    <p><strong>Model / Provider:</strong> ${escapeHtml(run.model || 'qwen3.5 (ollama)')} / ${escapeHtml(run.provider || 'ollama')}</p>
     <p><strong>Calls Count:</strong> ${escapeHtml(run.calls || 0)}</p>
     <p><strong>Duration:</strong> ${escapeHtml(run.duration_seconds || 0)}s</p>
     <p><strong>Credits:</strong> ${Number(run.estimated_cost_credits || 0).toFixed(4)} Cr.</p>
@@ -890,12 +932,16 @@ let activeMappingCategory = 'Alle';
 
 function renderMapping() {
   const clientVal = document.getElementById('clientSelect').value;
+  const sessionVal = document.getElementById('sessionSelect').value;
   const reqsMap = DATA.requirements_by_project || {};
   let reqs = [];
   if (clientVal === 'all') {
     Object.values(reqsMap).forEach(arr => reqs.push(...arr));
   } else {
     reqs = reqsMap[clientVal] || reqsMap['client-01'] || DATA.requirements_mapping || [];
+  }
+  if (sessionVal !== 'all') {
+    reqs = reqs.filter(r => r.session === sessionVal);
   }
 
   const categories = ['Alle', ...Array.from(new Set(reqs.map(r => r.category || 'General')))];
@@ -930,11 +976,15 @@ function renderMapping() {
     card.style.cursor = 'pointer';
     card.onclick = () => openDrawer(r);
     const score = r.rubric_score || 95;
+    const sessStr = escapeHtml(r.session || 'session-08');
+    const taskIdsStr = (r.task_ids || []).join(', ') || r.id;
+    const creditsVal = Number(r.credits_used || 0).toFixed(2);
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <h3 style="margin-bottom:0;">${escapeHtml(r.id || 'REQ')}</h3>
-        <span class='badge'>${escapeHtml(r.category || 'General')}</span>
+        <h3 style="margin-bottom:0;">[${sessStr}] ${escapeHtml(r.id || 'REQ')}</h3>
+        <span class='badge' style='background:rgba(245,158,11,0.15); color:var(--amber); border-color:rgba(245,158,11,0.3);'>💰 ${creditsVal} Cr.</span>
       </div>
+      <div style="font-size:11px; color:var(--accent); font-weight:600; margin-bottom:6px;">Aufgabenteile: ${escapeHtml(taskIdsStr)}</div>
       <p style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:6px;">${escapeHtml(r.customer_spec || r.title || '')}</p>
       <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;"><strong>Solution:</strong> ${escapeHtml(r.our_solution || '')}</p>
       <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-muted); margin-bottom:4px;">
@@ -960,6 +1010,7 @@ function renderWorkflow() {
   }
 
   const pipeline = document.getElementById('pipeline');
+  pipeline.style.cssText = 'display:flex; flex-direction:row; flex-wrap:nowrap; overflow-x:auto; gap:10px; align-items:center; padding-bottom:10px;';
   pipeline.innerHTML = '';
   
   if (stepsList.length === 0) {
@@ -968,17 +1019,29 @@ function renderWorkflow() {
     stepsList.forEach((s, idx) => {
       const stepDiv = document.createElement('div');
       stepDiv.className = 'step';
+      stepDiv.style.cssText = 'min-width:160px; flex-shrink:0; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: all 0.2s;';
       stepDiv.onclick = () => openDrawer(s);
       const sName = s.agent || 'Agent';
       const sRole = s.role || 'Agent';
+      const sModel = s.model || run.model || 'qwen3.5 (ollama)';
       const sStatus = s.status || s.result_status || 'ok';
+      const durText = `${Number(s.duration_seconds || 0).toFixed(1)}s`;
+      const credText = `${Number(s.estimated_cost_credits || 0).toFixed(2)} Cr.`;
       stepDiv.innerHTML = `
         <div class='icon'>${idx + 1}</div>
         <div style='font-size:13px; font-weight:700; color:var(--accent);'>${escapeHtml(sName)}</div>
         <div style='font-size:11px; color:var(--text-muted);'>${escapeHtml(sRole)}</div>
-        <div style='font-size:10px; color:var(--emerald); font-weight:600;'>${escapeHtml(sStatus)}</div>
+        <div style='font-size:11px; color:var(--indigo); font-weight:600;'>${escapeHtml(sModel)}</div>
+        <div style='font-size:10px; color:var(--text-muted);'>Dur: ${durText} | ${credText}</div>
+        <div style='font-size:10px; color:var(--emerald); font-weight:600;'>Status: ${escapeHtml(sStatus)}</div>
       `;
       pipeline.appendChild(stepDiv);
+      if (idx < stepsList.length - 1) {
+        const arrow = document.createElement('div');
+        arrow.style.cssText = 'color:var(--accent); font-weight:700; font-size:18px; flex-shrink:0;';
+        arrow.innerText = '→';
+        pipeline.appendChild(arrow);
+      }
     });
   }
 
@@ -990,7 +1053,7 @@ function renderWorkflow() {
     tr.onclick = () => openDrawer(s);
     const sName = s.agent || 'Agent';
     const sRole = s.role || 'Agent';
-    const sModel = s.model || run.model || 'local';
+    const sModel = s.model || run.model || 'qwen3.5 (ollama)';
     const sStatus = s.status || s.result_status || 'ok';
     const toolsVal = Array.isArray(s.tools) ? s.tools.join(', ') : (s.tools || '-');
     const durVal = `${Number(s.duration_seconds || 0).toFixed(2)}s`;
@@ -1004,7 +1067,7 @@ function renderWorkflow() {
       <td><span class='badge'>${escapeHtml(sStatus)}</span></td>
       <td style='color:var(--text-muted);'>${escapeHtml(toolsVal)}</td>
       <td>${escapeHtml(durVal)}</td>
-      <td style='color:var(--emerald); font-weight:600;'>${escapeHtml(costVal)}</td>
+      <td style='color:var(--emerald); font-weight:600; '>${escapeHtml(costVal)}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -1012,25 +1075,61 @@ function renderWorkflow() {
 
 function renderCosts() {
   const clientVal = document.getElementById('clientSelect').value;
+  const sessionVal = document.getElementById('sessionSelect').value;
   const costsObj = DATA.costs || {};
-  const byProj = costsObj.by_project || {};
+  const bySessionTask = costsObj.by_session_task || {};
 
-  let clientTotal = 0;
-  let costCardHeading = 'Session Total T6-T8 Cost';
-  if (clientVal === 'client-01') {
-    clientTotal = Number((byProj['client-01'] || {}).total || byProj['client-01'] || 0);
-    costCardHeading = 'Nordwerk (client-01) Total Credits';
-  } else if (clientVal === 'client-02') {
-    clientTotal = Number((byProj['client-02'] || {}).total || byProj['client-02'] || 0);
-    costCardHeading = 'HansePack (client-02) Total Credits';
+  let activeSessions = [];
+  const sessionsMap = DATA.sessions || {};
+  const sessionsList = Array.isArray(sessionsMap) ? sessionsMap : Object.values(sessionsMap);
+  if (sessionVal !== 'all') {
+    activeSessions = [sessionVal];
   } else {
-    clientTotal = Number(costsObj.grand_total_t6_t8 || 0);
-    costCardHeading = 'Gesamtbilanz (Alle Kunden)';
+    activeSessions = sessionsList
+      .filter(s => clientVal === 'all' || s.project_id === clientVal)
+      .map(s => s.session_id || s.id);
+    if (activeSessions.length === 0) {
+      activeSessions = Object.keys(bySessionTask);
+    }
   }
 
-  document.getElementById('cost-total').innerText = clientTotal.toFixed(2);
-  const costTotalCardHeading = document.querySelector('#costs .card-grid .card:nth-child(1) h3');
-  if (costTotalCardHeading) costTotalCardHeading.innerText = costCardHeading;
+  let totalCredits = 0;
+  const taskBreakdowns = [];
+  activeSessions.forEach(sessId => {
+    const tasks = bySessionTask[sessId] || [];
+    tasks.forEach(t => {
+      const creds = Number(t.credits || 0);
+      totalCredits += creds;
+      taskBreakdowns.push({
+        session: sessId,
+        task_id: t.task_id || 'Task',
+        credits: creds,
+        entries: t.entries || 1
+      });
+    });
+  });
+
+  if (taskBreakdowns.length === 0 && clientVal !== 'all') {
+    const clientRuns = (DATA.runs || []).filter(r => r.project_id === clientVal);
+    clientRuns.forEach(r => {
+      const creds = Number(r.estimated_cost_credits || 0);
+      totalCredits += creds;
+      taskBreakdowns.push({
+        session: r.session || r.session_name || 'session-01',
+        task_id: r.task_id || 'Task',
+        credits: creds,
+        entries: r.calls || 1
+      });
+    });
+  }
+
+  if (clientVal === 'all' && sessionVal === 'all' && taskBreakdowns.length === 0) {
+    totalCredits = Number(costsObj.grand_total_t6_t8 || 0);
+  }
+
+  document.getElementById('cost-total').innerText = totalCredits.toFixed(2);
+  const costCardHeading = document.querySelector('#costs .card-grid .card:nth-child(1) h3');
+  if (costCardHeading) costCardHeading.innerText = sessionVal !== 'all' ? `Session ${sessionVal} Total Credits` : (clientVal !== 'all' ? `${clientVal} Total Credits` : 'Session Total T6-T8 Cost');
   
   const curve = document.getElementById('opt-curve');
   if (curve) curve.style.width = '100%';
@@ -1038,112 +1137,64 @@ function renderCosts() {
   const projBreakdown = document.getElementById('project-cost-breakdown');
   projBreakdown.innerHTML = '';
 
-  const selectedRunId = document.getElementById('runSelect').value;
-
-  if (clientVal === 'all') {
-    const projEntries = Object.entries(byProj);
-    const maxProjTotal = Math.max(0.1, ...projEntries.map(([k, v]) => typeof v === 'object' ? Number(v.total || 0) : Number(v || 0)));
-    projEntries.forEach(([projKey, costVal]) => {
-      const valNum = typeof costVal === 'object' ? Number(costVal.total || 0) : Number(costVal || 0);
-      const pct = Math.min(100, (valNum / maxProjTotal) * 100);
+  const maxCreds = Math.max(0.1, ...taskBreakdowns.map(t => t.credits));
+  if (taskBreakdowns.length === 0) {
+    projBreakdown.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">No cost breakdown entries found for active session(s).</p>';
+  } else {
+    taskBreakdowns.forEach(t => {
+      const pct = Math.min(100, (t.credits / maxCreds) * 100);
       const row = document.createElement('div');
       row.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
       row.innerHTML = `
         <div style="display:flex; justify-content:space-between; font-size:13px;">
-          <span style="font-weight:600; color:var(--text);">${escapeHtml(projKey)}</span>
-          <span style="color:var(--accent); font-weight:700;">${valNum.toFixed(2)} Cr.</span>
+          <span style="font-weight:600; color:var(--text);">[${escapeHtml(t.session)}] ${escapeHtml(t.task_id)} (${t.entries} entries)</span>
+          <span style="color:var(--accent); font-weight:700;">${t.credits.toFixed(2)} Cr.</span>
         </div>
         <div class="chart-bar"><div class="chart-fill" style="width: ${pct}%;"></div></div>
       `;
       projBreakdown.appendChild(row);
     });
-  } else {
-    const clientRuns = (DATA.runs || []).filter(r => r.project_id === clientVal);
-    const sortedRuns = [...clientRuns].sort((a, b) => Number(b.estimated_cost_credits || 0) - Number(a.estimated_cost_credits || 0)).slice(0, 8);
-    const maxRunCreds = Math.max(0.1, ...sortedRuns.map(r => Number(r.estimated_cost_credits || 0)));
-    if (sortedRuns.length === 0) {
-      projBreakdown.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">No runs found for this client.</p>';
-    } else {
-      sortedRuns.forEach(r => {
-        const creds = Number(r.estimated_cost_credits || 0);
-        const pct = Math.min(100, (creds / maxRunCreds) * 100);
-        const isSelected = r.workflow_id === selectedRunId;
-        const barColor = isSelected ? 'var(--emerald)' : 'linear-gradient(90deg, var(--accent), var(--indigo))';
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
-        row.innerHTML = `
-          <div style="display:flex; justify-content:space-between; font-size:13px;">
-            <span style="font-weight:${isSelected ? '700' : '500'}; color:${isSelected ? 'var(--emerald)' : 'var(--text)'};">${escapeHtml(r.task_id)} (${escapeHtml((r.workflow_id||'').slice(0,6))})</span>
-            <span style="color:${isSelected ? 'var(--emerald)' : 'var(--accent)'}; font-weight:700;">${creds.toFixed(2)} Cr.</span>
-          </div>
-          <div class="chart-bar"><div class="chart-fill" style="width: ${pct}%; background: ${barColor};"></div></div>
-        `;
-        projBreakdown.appendChild(row);
-      });
-    }
   }
 
   const optContainer = document.querySelector('#costs .card-grid .card:nth-child(2)');
   if (optContainer) {
-    if (clientVal === 'client-01') {
-      let nwRunsHtml = "<div style='font-size:12px; color:var(--text-muted); margin-bottom:8px;'>Nordwerk (client-01) Run-Verlauf</div>";
-      const nwRuns = (DATA.runs || []).filter(r => r.project_id === 'client-01');
-      const maxNwDur = Math.max(0.1, ...nwRuns.map(r => Number(r.duration_seconds || 1)));
-      nwRuns.forEach(r => {
-        const dur = Number(r.duration_seconds || 0);
-        const pct = Math.min(100, (dur / maxNwDur) * 100);
-        const isSelected = r.workflow_id === selectedRunId;
-        const barColor = isSelected ? 'var(--emerald)' : 'linear-gradient(90deg, var(--accent), var(--indigo))';
-        nwRunsHtml += `
+    const optCurve = (DATA.costs && DATA.costs.optimization_curve) || [];
+    if (optCurve.length > 0) {
+      let curveHtml = `<div style='font-size:12px; color:var(--text-muted); margin-bottom:6px;'>Stage 1 to 4 Progress (Winner Highlighted)</div><div class='chart-bar'><div class='chart-fill' id='opt-curve' style='width:100%'></div></div><div style='margin-top:8px;'></div>`;
+      const maxCurveCreds = Math.max(0.1, ...optCurve.map(o => Number(o.credits || 1)));
+      optCurve.forEach(o => {
+        const isHigh = o.highlight === true;
+        const barColor = isHigh ? 'var(--emerald)' : 'linear-gradient(90deg, var(--accent), var(--indigo))';
+        const credNum = Number(o.credits || 0);
+        const pct = Math.min(100, (credNum / maxCurveCreds) * 100);
+        curveHtml += `
           <div style="margin-bottom:6px; cursor:pointer;">
             <div style="display:flex; justify-content:space-between; font-size:11px;">
-              <span style="font-weight:${isSelected ? '700' : '500'}; color:${isSelected ? 'var(--emerald)' : 'var(--text)'};">${escapeHtml(r.task_id)} (${r.calls || 0} calls, ${dur}s)</span>
-              <span style="color:var(--text-muted);">${Number(r.estimated_cost_credits || 0).toFixed(2)} Cr.</span>
+              <span style="font-weight:${isHigh ? '700' : '500'}; color:${isHigh ? 'var(--emerald)' : 'var(--text)'};">${escapeHtml(o.stage || 'Stage')} (${o.calls || 0} calls, ${o.duration_s || 0}s)</span>
+              <span style="color:var(--text-muted);">${credNum.toFixed(2)} Cr.</span>
             </div>
             <div class="chart-bar"><div class="chart-fill" style="width: ${pct}%; background: ${barColor};"></div></div>
           </div>
         `;
       });
-      optContainer.innerHTML = `<h3>Nordwerk (client-01) Run-Verlauf</h3>` + nwRunsHtml;
-    } else {
-      const optCurve = (DATA.costs && DATA.costs.optimization_curve) || [];
-      if (optCurve.length > 0) {
-        let curveHtml = `<div style='font-size:12px; color:var(--text-muted); margin-bottom:6px;'>Stage 1 to 4 Progress (Winner Highlighted)</div><div class='chart-bar'><div class='chart-fill' id='opt-curve' style='width:100%'></div></div><div style='margin-top:8px;'></div>`;
-        const maxCurveCreds = Math.max(0.1, ...optCurve.map(o => Number(o.credits || 1)));
-        optCurve.forEach(o => {
-          const isHigh = o.highlight === true;
-          const barColor = isHigh ? 'var(--emerald)' : 'linear-gradient(90deg, var(--accent), var(--indigo))';
-          const credNum = Number(o.credits || 0);
-          const pct = Math.min(100, (credNum / maxCurveCreds) * 100);
-          curveHtml += `
-            <div style="margin-bottom:6px; cursor:pointer;">
-              <div style="display:flex; justify-content:space-between; font-size:11px;">
-                <span style="font-weight:${isHigh ? '700' : '500'}; color:${isHigh ? 'var(--emerald)' : 'var(--text)'};">${escapeHtml(o.stage || 'Stage')} (${o.calls || 0} calls, ${o.duration_s || 0}s)</span>
-                <span style="color:var(--text-muted);">${credNum.toFixed(2)} Cr.</span>
-              </div>
-              <div class="chart-bar"><div class="chart-fill" style="width: ${pct}%; background: ${barColor};"></div></div>
-            </div>
-          `;
-        });
-        optContainer.innerHTML = `<h3>CR-02 Optimization Curve</h3>` + curveHtml;
-      }
+      optContainer.innerHTML = `<h3>CR-02 Optimization Curve</h3>` + curveHtml;
     }
   }
 
   const costTable = document.getElementById('cost-table');
   costTable.innerHTML = '';
   let recent = (DATA.costs && DATA.costs.recent_entries) || [];
-  if (clientVal === 'client-01') {
-    recent = recent.filter(c => (c.date || '') < '2026-11-15');
-  } else if (clientVal === 'client-02') {
-    recent = recent.filter(c => (c.date || '') >= '2026-11-15');
+  if (sessionVal !== 'all') {
+    recent = recent.filter(c => c.session === sessionVal);
+  } else if (clientVal !== 'all') {
+    recent = recent.filter(c => c.project_id === clientVal || activeSessions.includes(c.session));
   }
   recent.slice(-8).forEach(c => {
     const tr = document.createElement('tr');
     const formattedCredits = `${Number(c.credits || 0).toFixed(2)} Cr. (${escapeHtml(c.actor_type || 'agent')})`;
     tr.innerHTML = `
       <td style='color:var(--text-muted);'>${escapeHtml(c.date || '2025-03-01')}</td>
-      <td><strong>${escapeHtml(c.task_id || 'Task')}</strong></td>
+      <td><strong>[${escapeHtml(c.session || 'sess')}] ${escapeHtml(c.task_id || 'Task')}</strong></td>
       <td><span class='badge'>${escapeHtml(formattedCredits)}</span></td>
     `;
     costTable.appendChild(tr);
@@ -1168,7 +1219,7 @@ function renderExperiment() {
 
 - **Project:** ${run.project_id || clientVal}
 - **Session:** ${run.session || 'session-01'}
-- **Model / Provider:** ${run.model || 'claude-3-5-sonnet'} / ${run.provider || 'anthropic'}
+- **Model / Provider:** ${run.model || 'qwen3.5 (ollama)'} / ${run.provider || 'ollama'}
 - **Calls:** ${run.calls || 0}
 - **Duration:** ${run.duration_seconds || 0}s
 - **Credits:** ${Number(run.estimated_cost_credits || 0).toFixed(4)} Cr.
@@ -1300,6 +1351,16 @@ document.querySelectorAll('#sidebar button.nav-btn').forEach(b => {
 });
 
 document.getElementById('clientSelect').onchange = () => {
+  populateSessionSelect();
+  populateRunSelect();
+  renderOverview();
+  renderMapping();
+  renderWorkflow();
+  renderCosts();
+  renderExperiment();
+};
+
+document.getElementById('sessionSelect').onchange = () => {
   populateRunSelect();
   renderOverview();
   renderMapping();
@@ -1316,6 +1377,7 @@ document.getElementById('runSelect').onchange = () => {
 };
 
 // Initial boot
+populateSessionSelect();
 populateRunSelect();
 setActiveTab('overview');
 renderOverview();

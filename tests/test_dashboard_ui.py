@@ -18,6 +18,7 @@ def test_dashboard_html_has_multitenant_client_selector() -> None:
     res = client.get("/dashboard")
     assert res.status_code == 200
     assert 'id="clientSelect"' in res.text
+    assert 'id="sessionSelect"' in res.text
     assert "PepeGroup Dashboard" in res.text
     assert "/api/dashboard/chat" in res.text
 
@@ -45,6 +46,8 @@ def test_dashboard_ui_javascript_syntax_and_bindings() -> None:
     assert "by_project" in js_code, "JS must bind costs.by_project"
     assert "Math.random" not in js_code, "JS must use real trace durations, never Math.random()"
     assert "gpt-4o" not in js_code, "JS must display real model names from traces, never hardcoded gpt-4o"
+    assert "claude" not in js_code.lower(), "JS must never hardcode Claude as fallback model"
+    assert "anthropic" not in js_code.lower(), "JS must never hardcode Anthropic as fallback provider"
 
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tmp:
         tmp.write(js_code)
