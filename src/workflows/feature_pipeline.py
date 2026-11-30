@@ -780,6 +780,8 @@ def run_feature_pipeline(
     backend_agent_fn: Callable[[dict[str, Any], int], dict[str, Any]] | None = None,
     max_impl_retries: int = 3,
     session_folder: str = "session-02",
+    generate_docs: bool = False,
+    docs_output_path: str | None = None,
 ) -> dict[str, Any]:
     settings = get_settings()
     run_id = str(uuid.uuid4())
@@ -894,6 +896,51 @@ def run_feature_pipeline(
     }
 
     append_trace(trace_record, custom_trace)
+
+    should_generate_docs = generate_docs or (
+        os.getenv("PIPELINE_GENERATE_DOCS", "").strip().lower() in ("1", "true", "yes")
+    )
+    if should_generate_docs:
+        from src.agents.cost_agent import run_cost_analysis
+        from src.agents.documentation_agent import run_documentation_agent
+
+        _progress("Schritt 6/6a: Cost Agent analysiert Laufzeit- & Tokenkosten")
+        cost_rep_dict: dict[str, Any] = {
+            "status": "success",
+            "total_runs_analyzed": agg["calls"],
+            "total_cost_credits": agg["total_cost_credits"],
+            "total_duration_seconds": agent_runtime_sec,
+            "summary": "Aggregated from workflow trace.",
+            "insights": [],
+        }
+        is_external_trace = False
+        try:
+            rel_trace = Path(custom_trace).resolve().relative_to(REPO_ROOT).as_posix()
+            cost_obj = run_cost_analysis(
+                log_directory=rel_trace,
+                user_query="Analysiere Kosten, Tokenverbrauch und Optimierungspotenziale dieses Laufs.",
+                task_id=task.task_id,
+                workflow_id=workflow_id,
+                llm=llm,
+                trace_file=custom_trace,
+            )
+            cost_rep_dict = cost_obj.model_dump()
+        except ValueError:
+            is_external_trace = True
+        except Exception as exc:
+            cost_rep_dict["summary"] = f"Fallback auf Trace-Summen ({exc})"
+
+        _progress("Schritt 6/6b: Documentation Agent erstellt Team- & Dozenten-Briefing (.md)")
+        doc_obj = run_documentation_agent(
+            custom_trace,
+            cost_report=cost_rep_dict,
+            session_folder=session_folder,
+            output_md_path=docs_output_path,
+            allow_external_output=is_external_trace or bool(docs_output_path and Path(docs_output_path).is_absolute()),
+            llm=llm,
+        )
+        trace_record["cost_report"] = cost_rep_dict
+        trace_record["documentation_report"] = doc_obj.model_dump()
 
     return trace_record
 
@@ -1020,6 +1067,8 @@ if __name__ == "__main__":
     parser.add_argument("--session", type=str, default="session-03")
     parser.add_argument("--issue-file", type=str, default=None, help="Kunden-Issue im Produkt-Checkout, z. B. issue_t4.md")
     parser.add_argument("--max-impl-retries", type=int, default=3, help="Obergrenze Backend<->QA-Reparaturschleife")
+    parser.add_argument("--generate-docs", action="store_true", help="Nach dem Lauf Cost-Agent & Documentation-Agent ausfuehren (.md im Repo)")
+    parser.add_argument("--docs-out", type=str, default=None, help="Optionaler Zielpfad fuer das generierte .md-Briefing")
     args = parser.parse_args()
 
     if args.target_dir:
@@ -1058,5 +1107,7 @@ if __name__ == "__main__":
         backend_agent_fn=backend_fn,
         max_impl_retries=args.max_impl_retries,
         session_folder=args.session,
+        generate_docs=args.generate_docs,
+        docs_output_path=args.docs_out,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -8,6 +8,7 @@ from psycopg_pool import ConnectionPool
 
 from src.app.db import database_health
 from src.app.settings import get_settings
+from src.observability.dashboard import router as dashboard_router
 
 settings = get_settings()
 
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
     pool.close()
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+app.include_router(dashboard_router)
 
 # --- Pydantic Models mit strikter Input-Validierung ---
 class WorkItemResponse(BaseModel):

@@ -117,15 +117,15 @@ roles:
 
   - id: devops_engineer
     title: DevOps Engineer
-    responsibility: Docker, GitHub Actions, build, deployment and reproducibility
-    current_actor_type: human
-    current_actor: Maxim Bers
-    target_actor_type: human
-    target_actor: Maxim Bers
-    supporting_agent: none
+    responsibility: Docker, GitHub Actions, build, deployment, reproducibility and automated release documentation
+    current_actor_type: hybrid
+    current_actor: documentation_agent (run_documentation_agent) & Maxim Bers
+    target_actor_type: hybrid
+    target_actor: documentation_agent
+    supporting_agent: documentation_agent
     accountable_human: Maxim Bers
     human_approval_required: true
-    implementation_status: planned
+    implementation_status: operational
 
   - id: ai_safety_security_engineer
     title: AI Safety & Security Engineer

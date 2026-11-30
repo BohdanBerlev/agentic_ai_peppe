@@ -76,6 +76,7 @@ def main() -> int:
         backend_agent_fn=my_backend_agent,
         max_impl_retries=3,
         session_folder="session-08",
+        generate_docs=True,
     )
 
     wf_id = trace_summary["workflow_id"]

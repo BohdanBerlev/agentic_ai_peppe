@@ -5,7 +5,7 @@
 Basis: FastAPI + PostgreSQL/pgvector. Agenten laufen auf **LangGraph + LangChain**
 über die Provider-Abstraktion `src/llm/factory.py`.
 
-### Operativ unterstützte Rollen (8 von 12 Rollen bei 4 Teammitgliedern)
+### Operativ unterstützte Rollen (9 von 12 Rollen bei 4 Teammitgliedern)
 
 | # | Role ID (`roles.yaml`) | Agent-Modul & Funktion | Spezifischer Output / Artefakt | Accountable Human |
 |---|---|---|---|---|
@@ -17,6 +17,7 @@ Basis: FastAPI + PostgreSQL/pgvector. Agenten laufen auf **LangGraph + LangChain
 | 6 | `ai_safety_security_engineer` | `qa_security_agent.run_security_audit` | `QASecurityReport` (`security_risks`, Guardrails) | Lars Boos |
 | 7 | `integration_engineer` | `integration_agent.run_integration_check` & `feature_pipeline` | `IntegrationHandoverReport` (`validated_handovers`, `interface_gaps`) | David Pisarkiewicz |
 | 8 | `cost_observability_engineer` | `cost_agent.run_cost_analysis` | `CostReport` (ohne Orchestrator-Double-Counting) | Maxim Bers |
+| 9 | `devops_engineer` | `documentation_agent.run_documentation_agent` | `DocumentationReport` + KI-fähiges Team-/Dozenten-Briefing (`docs/runs/<session>/*.md`) | Maxim Bers |
 
 ### Agent-to-Agent Pipeline (`src/workflows/feature_pipeline.py`)
 
@@ -31,6 +32,8 @@ flowchart TD
     QA -->|"Tests/QA changes_requested\n(bounded retry <= max_impl_retries)"| Impl
     QA --> Gate
     Gate -->|"approved (durch Mensch)"| Done(["Freigabe + Trace"])
+    Done -->|"generate_docs=True"| Cost["Cost Agent\n(run_cost_analysis)"]
+    Cost --> Doc["Documentation Agent\n(docs/runs/<session>/*.md)"]
     Gate -->|"pending_human_review (headless)"| Pending(["Wartet auf menschliche Freigabe\n(record_human_decision)"])
     Gate -->|"changes_requested (durch Mensch)"| ReRun(["Run endet -> Nachbesserung erfordert\nneuen Lauf mit parent_workflow_id"])
     Gate -->|"escalate_to_human_review"| Human(["Eskalation an Accountable Human"])
