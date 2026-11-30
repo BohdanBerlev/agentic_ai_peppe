@@ -59,7 +59,7 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
                 mod_files_set = set()
                 pytest_summary = {}
                 session_val = session_name
-                task_id = jsonl_file.stem
+                fallback_task_id = jsonl_file.stem
                 provider = "anthropic"
                 model = "claude-3-5-sonnet"
                 status = "success"
@@ -132,6 +132,9 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
                     tests_passed = pytest_summary.get('success', True)
                 
                 all_mod_files = sorted(list(mod_files_set))
+                
+                # Task ID assignment: use wf_sum.get('task_id') or fallback_task_id (do NOT fall back to workflow_id)
+                task_id = wf_sum.get('task_id') or fallback_task_id
                 workflow_id = wf_sum.get('workflow_id', task_id)
                 short_id = workflow_id[:8] if workflow_id else task_id[:8]
                 target_dir = wf_sum.get('target_dir', 'client-02-quotation' if session_name in ('session-06','session-07','session-08') else 'client-01-website')
@@ -223,16 +226,29 @@ def _load_cost_analytics() -> dict[str, Any]:
                     elif sess:
                         by_session[sess] = credits
                     
-                    cat = row.get('category', 'Factory-Entwicklung')
-                    if cat in by_category:
-                        by_category[cat] += credits
+                    # Classification according to specification for dt >= '2026-11-15'
+                    actor_type = row.get('actor_type', '')
+                    tid = row.get('task_id', '')
+                    if dt >= '2026-11-15':
+                        if actor_type == 'ci':
+                            cat = 'GitHub Actions CI'
+                        elif 'R-02' in tid:
+                            cat = 'Experiment R-02'
+                        elif tid == 'FACTORY-DEV':
+                            cat = 'Factory-Entwicklung'
+                        else:
+                            cat = 'Kundenlieferung & Review'
                     else:
-                        by_category[cat] = by_category.get('Factory-Entwicklung', 0.0) + credits
+                        cat = row.get('category', 'Factory-Entwicklung')
+                        if cat not in by_category:
+                            cat = 'Factory-Entwicklung'
+                    
+                    by_category[cat] += credits
                     
                     recent_entries.append({
                         'date': dt,
-                        'task_id': row.get('task_id', 'task-01'),
-                        'actor_type': row.get('actor_type', 'agent'),
+                        'task_id': tid or 'task-01',
+                        'actor_type': actor_type or 'agent',
                         'actor': row.get('actor_name_or_agent', 'agy-coder'),
                         'credits': credits,
                         'notes': row.get('notes', '')
