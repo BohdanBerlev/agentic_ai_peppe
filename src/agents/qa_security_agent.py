@@ -115,6 +115,7 @@ def execute_repository_pytest(
     test_targets: list[str] | None = None,
     timeout_seconds: int = 30,
     base_dir: str | None = None,
+    maxfail: int | None = None,
 ) -> dict[str, Any]:
     """Safely execute pytest (or standalone product check script) in authorized workspace and return structured evidence."""
     root = resolve_authorized_root(base_dir)
@@ -140,8 +141,9 @@ def execute_repository_pytest(
         cmd = [sys.executable, validated_targets[0]]
         cmd_label = f"python {validated_targets[0]}"
     else:
-        cmd = [sys.executable, "-m", "pytest", "-q", *validated_targets]
-        cmd_label = " ".join(["python", "-m", "pytest", "-q", *validated_targets])
+        extra_flags = ["--tb=short", f"--maxfail={maxfail}"] if maxfail else []
+        cmd = [sys.executable, "-m", "pytest", "-q", *extra_flags, *validated_targets]
+        cmd_label = " ".join(["python", "-m", "pytest", "-q", *extra_flags, *validated_targets])
 
     try:
         completed = subprocess.run(
@@ -152,12 +154,18 @@ def execute_repository_pytest(
             timeout=timeout_seconds,
             check=False,
         )
-        stdout_excerpt = (completed.stdout + "\n" + completed.stderr).strip()[:1200]
+        full_out = (completed.stdout + "\n" + completed.stderr).strip()
+        if maxfail and len(full_out) > 2500:
+            stdout_excerpt = full_out[:1800] + "\n...\n" + full_out[-600:]
+        else:
+            stdout_excerpt = full_out[: (2500 if maxfail else 1200)]
+        summary_line = (full_out.splitlines() or ["tests executed"])[-1]
         return {
             "tests_executed": True,
             "tests_passed": completed.returncode == 0,
             "exit_code": completed.returncode,
             "command": cmd_label,
+            "summary": summary_line,
             "output_excerpt": stdout_excerpt,
         }
     except Exception as exc:

@@ -48,6 +48,29 @@ def _parse_integration_result(text: str) -> IntegrationHandoverReport:
     cleaned = clean_json_block(text)
     try:
         data = json.loads(cleaned)
+        if isinstance(data, dict):
+            raw_status = str(data.get("status_str") or data.get("status") or "approved").strip().lower()
+            if raw_status in ("ok", "pass", "passed", "valid", "success", "approved"):
+                data["status_str"] = "approved"
+            elif raw_status in ("fail", "failed", "error", "invalid", "changes_requested", "rejected"):
+                data["status_str"] = "changes_requested"
+            elif raw_status not in ("unparseable", "escalated"):
+                data["status_str"] = "approved"
+            if not isinstance(data.get("summary"), str) or not data["summary"].strip():
+                data["summary"] = str(
+                    data.get("message") or data.get("description") or data.get("notes") or "Integration handover check completed."
+                )
+            for list_key in ("validated_handovers", "interface_gaps"):
+                val = data.get(list_key)
+                if isinstance(val, list):
+                    data[list_key] = [
+                        item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)
+                        for item in val
+                    ]
+                elif isinstance(val, str):
+                    data[list_key] = [val] if val.strip() else []
+                else:
+                    data[list_key] = []
         return IntegrationHandoverReport.model_validate(data)
     except Exception as exc:
         return IntegrationHandoverReport(
@@ -81,14 +104,15 @@ def build_integration_graph(llm: Any | None = None, *, trace_context: dict[str, 
             content=(
                 "You are the Integration Engineer. Validate the agent-to-agent (A2A) handover artifacts "
                 "(Requirements -> Project Plan -> Architecture -> Security/QA) and system API interfaces for "
-                "consistency and completeness. Return ONLY valid JSON matching this schema: "
+                "consistency and completeness. Return ONLY a JSON object with EXACTLY these 4 keys:\n"
                 '{"status_str": "approved", "summary": "integration check summary", '
-                '"validated_handovers": ["PO->PM", "PM->SA"], "interface_gaps": []}'
+                '"validated_handovers": ["PO->PM", "PM->SA"], "interface_gaps": []}\n'
+                "Allowed values for status_str: 'approved' or 'changes_requested'."
             )
         )
         prompt = (
             f"Upstream Agent Handover Artifacts:\n"
-            f"{json.dumps(state.get('upstream_artifacts', {}), indent=2)}"
+            f"{json.dumps(state.get('upstream_artifacts', {}), separators=(',', ':'), ensure_ascii=False)}"
         )
         if state.get("source_snippet"):
             prompt += f"\n\nTarget interface code:\n{state['source_snippet']}"

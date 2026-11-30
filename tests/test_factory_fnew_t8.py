@@ -306,3 +306,33 @@ def test_backend_agent_ast_syntax_guard_and_retry_feedback(tmp_path: Path) -> No
     assert "SyntaxError" in res["summary"]
     prompt_text = mock_llm.invoke.call_args[0][0][1].content
     assert "Previous snippet mismatch in calc.py" in prompt_text
+
+
+def test_integration_parser_normalizes_small_model_json_and_pytest_maxfail(tmp_path: Path) -> None:
+    """Verify integration_agent tolerates 7B/9B field aliases and execute_repository_pytest supports maxfail."""
+    from src.agents.integration_agent import _parse_integration_result
+    from src.agents.qa_security_agent import execute_repository_pytest
+
+    rep = _parse_integration_result(
+        json.dumps(
+            {
+                "status": "passed",
+                "message": "All handovers consistent",
+                "validated_handovers": [{"stage": "PO->SA"}],
+                "interface_gaps": "",
+            }
+        )
+    )
+    assert rep.status_str == "approved"
+    assert rep.summary == "All handovers consistent"
+    assert len(rep.validated_handovers) == 1
+    assert rep.interface_gaps == []
+
+    (tmp_path / "test_sample.py").write_text(
+        "def test_a(): assert 1 == 2\ndef test_b(): assert 2 == 3\n",
+        encoding="utf-8",
+    )
+    res = execute_repository_pytest(["test_sample.py"], base_dir=str(tmp_path), maxfail=1)
+    assert res["tests_passed"] is False
+    assert "--maxfail=1" in res["command"]
+    assert "assert 1 == 2" in res["output_excerpt"]

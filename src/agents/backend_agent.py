@@ -647,10 +647,12 @@ def my_backend_agent(state: dict[str, Any], attempt: int = 1) -> dict[str, Any]:
             f"{json.dumps(qa_rep, separators=(',', ':'), ensure_ascii=False)}"
         )
         pytest_exec = qa_rep.get("pytest_execution")
-        if isinstance(pytest_exec, dict) and pytest_exec.get("output"):
-            feedback_parts.append(
-                f"\nFAILED PYTEST OUTPUT (tail):\n{str(pytest_exec['output'])[-2500:]}"
-            )
+        if isinstance(pytest_exec, dict):
+            pytest_out = pytest_exec.get("output_excerpt") or pytest_exec.get("output")
+            if pytest_out:
+                feedback_parts.append(
+                    f"\nFAILED PYTEST OUTPUT (root cause & summary):\n{str(pytest_out)[:2500]}"
+                )
     prev_impl = state.get("implementation_report") or state.get("implementation")
     if attempt > 1 and prev_impl:
         feedback_parts.append(

@@ -298,7 +298,7 @@ def build_pipeline_graph(
                         run_project_planning,
                         description=desc,
                         requirements_report=req_report,
-                        context_file=ctx_file,
+                        context_file=None,
                         base_dir=base_dir,
                         task_id=task_id,
                         workflow_id=wf_id,
@@ -308,7 +308,7 @@ def build_pipeline_graph(
                     ae_fut = pool.submit(
                         run_agent_engineering_spec,
                         description=desc,
-                        context_file=ctx_file,
+                        context_file=None,
                         base_dir=base_dir,
                         task_id=task_id,
                         workflow_id=wf_id,
@@ -321,7 +321,7 @@ def build_pipeline_graph(
                 pm_report = run_project_planning(
                     description=desc,
                     requirements_report=req_report,
-                    context_file=ctx_file,
+                    context_file=None,
                     base_dir=base_dir,
                     task_id=task_id,
                     workflow_id=wf_id,
@@ -330,7 +330,7 @@ def build_pipeline_graph(
                 )
                 ae_report = run_agent_engineering_spec(
                     description=desc,
-                    context_file=ctx_file,
+                    context_file=None,
                     base_dir=base_dir,
                     task_id=task_id,
                     workflow_id=wf_id,
@@ -412,7 +412,7 @@ def build_pipeline_graph(
                 and attempts < max_retries
                 and (bool(state.get("run_pytest_in_qa", False)) or llm is None)
             ):
-                pytest_res = execute_repository_pytest(test_targets, base_dir=base_dir)
+                pytest_res = execute_repository_pytest(test_targets, base_dir=base_dir, maxfail=5)
                 if not pytest_res.get("tests_passed", False):
                     _progress(
                         f"Schritt 4/6: Frueh-Gate (pytest fehlgeschlagen in Versuch {attempts}/{max_retries}) "
