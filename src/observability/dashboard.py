@@ -938,8 +938,8 @@ def _execute_feedback_pipeline(
     feedback: str,
     parent_workflow_id: str | None = None,
 ) -> dict[str, Any]:
-    from src.workflows.feature_pipeline import run_feature_pipeline
-    from src.agents.common import EngineeringTask
+    from src.workflows.feature_pipeline import EngineeringTask, run_feature_pipeline
+    from src.agents.backend_agent import my_backend_agent
 
     proj_cfg = PROJECTS[project_id]
     task = EngineeringTask(
@@ -949,16 +949,17 @@ def _execute_feedback_pipeline(
         target_dir=proj_cfg.checkout_dir,
         input_files=list(proj_cfg.default_input_files),
         test_targets=list(proj_cfg.default_test_targets),
+        parent_workflow_id=parent_workflow_id,
+        human_feedback=feedback,
     )
     summary = run_feature_pipeline(
         task=task,
-        full_company=True,
-        use_backend_agent=True,
+        full_company_mode=True,
+        run_pytest_in_qa=True,
+        backend_agent_fn=my_backend_agent,
         generate_docs=True,
         interactive=False,
         session_folder=session,
-        parent_workflow_id=parent_workflow_id,
-        feedback=feedback,
     )
     return summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
 
