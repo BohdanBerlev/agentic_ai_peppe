@@ -1709,7 +1709,8 @@ function submitInstructorFeedback() {
         if (job.status === 'completed' || job.status === 'failed') {
           clearInterval(pollInterval);
           if (job.status === 'completed') {
-            box.innerHTML = '<div style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:14px; border-radius:8px; color:var(--emerald);"><strong>✅ Pipeline erfolgreich abgeschlossen!</strong><br>Workflow-ID: <code style="color:var(--accent);">' + escapeHtml(job.workflow_id || '-') + '</code><br>Feedback-Datei: ' + escapeHtml(job.feedback_file || '-') + '</div>';
+            const modFilesStr = (job.modified_files || []).join(', ') || 'Keine';
+            box.innerHTML = '<div style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:14px; border-radius:8px; color:var(--emerald);"><strong>✅ Pipeline erfolgreich abgeschlossen!</strong><br>Workflow-ID: <code style="color:var(--accent);">' + escapeHtml(job.workflow_id || '-') + '</code><br>Task-ID: <code style="color:var(--accent);">' + escapeHtml(job.task_id || '-') + '</code><br>Pytest-Ergebnis: ' + escapeHtml(job.pytest_summary || 'Erfolgreich') + '<br>Geänderte Dateien: ' + escapeHtml(modFilesStr) + '<br>Generiertes Briefing: ' + escapeHtml(job.briefing_path || '-') + '<br><pre style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.5); border-radius:6px; font-size:11px; overflow:auto; color:var(--accent);">' + escapeHtml(job.git_diff || job.git_diff_stat || 'Kein git diff verfügbar') + '</pre></div>';
             fetch('/api/dashboard/data').then(r => r.json()).then(newData => {
               Object.assign(DATA, newData);
               populateSessionSelect();

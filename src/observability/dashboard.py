@@ -942,13 +942,29 @@ def _execute_feedback_pipeline(
     from src.agents.backend_agent import my_backend_agent
 
     proj_cfg = PROJECTS[project_id]
+    checkout_path = REPO_ROOT / proj_cfg.checkout_dir
+    if project_id == 'client-02':
+        candidate_files = ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py']
+        candidate_tests = ['test_quotation.py', 'test_api_webui.py']
+    elif project_id == 'client-01':
+        candidate_files = ['index.html', 'styles.css', 'script.js', 'test_website.py']
+        candidate_tests = ['test_website.py']
+    else:
+        candidate_files = []
+        candidate_tests = []
+
+    existing_files = [f for f in candidate_files if (checkout_path / f).exists()]
+    input_files_list = existing_files if existing_files else list(proj_cfg.default_input_files)
+    existing_tests = [t for t in candidate_tests if (checkout_path / t).exists()]
+    test_targets_list = existing_tests if existing_tests else list(proj_cfg.default_test_targets)
+
     task = EngineeringTask(
         task_id=task_id,
         description=f'Dozenten-Feedback umsetzen ({project_id} / {session}):\n{feedback}',
         project_id=project_id,
         target_dir=proj_cfg.checkout_dir,
-        input_files=list(proj_cfg.default_input_files),
-        test_targets=list(proj_cfg.default_test_targets),
+        input_files=input_files_list,
+        test_targets=test_targets_list,
         parent_workflow_id=parent_workflow_id,
         human_feedback=feedback,
     )
@@ -1094,10 +1110,36 @@ async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse
             )
             wf_id = res.get('workflow_id') or res.get('task_id') or task_id
             summary_text = str(res.get('summary', res))
+            result_state = res.get('result_state') or {}
+            impl = result_state.get('implementation') or {}
+            modified_files = impl.get('modified_files') or []
+            qa_sec = result_state.get('qa_security') or {}
+            pytest_exec = qa_sec.get('pytest_execution') or {}
+            pytest_summary = pytest_exec.get('summary') or ''
+            doc_report = res.get('documentation_report') or {}
+            briefing_path = doc_report.get('markdown_path') or ''
+
+            proj_cfg = PROJECTS[req.project_id]
+            checkout_path = REPO_ROOT / proj_cfg.checkout_dir
+            git_diff_stat = ''
+            git_diff = ''
+            try:
+                stat_proc = subprocess.run(['git', '-C', str(checkout_path), 'diff', '--stat'], capture_output=True, text=True, timeout=10)
+                git_diff_stat = stat_proc.stdout[:4000]
+                diff_proc = subprocess.run(['git', '-C', str(checkout_path), 'diff'], capture_output=True, text=True, timeout=10)
+                git_diff = diff_proc.stdout[:4000]
+            except Exception:
+                pass
+
             with _FEEDBACK_LOCK:
                 _FEEDBACK_JOBS[job_id]['status'] = 'completed'
                 _FEEDBACK_JOBS[job_id]['workflow_id'] = wf_id
                 _FEEDBACK_JOBS[job_id]['summary'] = summary_text
+                _FEEDBACK_JOBS[job_id]['modified_files'] = modified_files
+                _FEEDBACK_JOBS[job_id]['pytest_summary'] = pytest_summary
+                _FEEDBACK_JOBS[job_id]['briefing_path'] = briefing_path
+                _FEEDBACK_JOBS[job_id]['git_diff_stat'] = git_diff_stat
+                _FEEDBACK_JOBS[job_id]['git_diff'] = git_diff
             try:
                 generate_static_dashboard()
             except Exception:
