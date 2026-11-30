@@ -11,6 +11,8 @@ import argparse
 import csv
 import json
 import re
+import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,9 @@ from src.projects import PROJECTS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 router = APIRouter(tags=['dashboard'])
+
+_FEEDBACK_JOBS: dict[str, dict[str, Any]] = {}
+_FEEDBACK_LOCK = threading.Lock()
 
 # --- Task Sheet & Evaluation Rubric Parsing ---
 
@@ -914,6 +919,49 @@ class DashboardChatRequest(BaseModel):
     question: str
     workflow_id: str | None = None
 
+
+class DashboardFeedbackRequest(BaseModel):
+    feedback: str = Field(..., min_length=1, max_length=25000)
+    project_id: str = Field(default='client-02')
+    session: str = Field(default='session-08')
+    task_id: str | None = None
+    parent_workflow_id: str | None = None
+    filename: str | None = None
+    run_sync: bool = False
+
+
+def _execute_feedback_pipeline(
+    *,
+    task_id: str,
+    project_id: str,
+    session: str,
+    feedback: str,
+    parent_workflow_id: str | None = None,
+) -> dict[str, Any]:
+    from src.workflows.feature_pipeline import run_feature_pipeline
+    from src.agents.common import EngineeringTask
+
+    proj_cfg = PROJECTS[project_id]
+    task = EngineeringTask(
+        task_id=task_id,
+        description=f'Dozenten-Feedback umsetzen ({project_id} / {session}):\n{feedback}',
+        project_id=project_id,
+        target_dir=proj_cfg.checkout_dir,
+        input_files=list(proj_cfg.default_input_files),
+        test_targets=list(proj_cfg.default_test_targets),
+    )
+    summary = run_feature_pipeline(
+        task=task,
+        full_company=True,
+        use_backend_agent=True,
+        generate_docs=True,
+        interactive=False,
+        session_folder=session,
+        parent_workflow_id=parent_workflow_id,
+        feedback=feedback,
+    )
+    return summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
+
 @router.post('/api/dashboard/chat')
 async def answer_dashboard_question(
     request: DashboardChatRequest,
@@ -997,6 +1045,83 @@ async def get_dashboard_html() -> HTMLResponse:
     payload = collect_dashboard_payload()
     html_content = render_dashboard_html(payload)
     return HTMLResponse(content=html_content)
+
+
+@router.post('/api/dashboard/feedback')
+async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse:
+    if not req.feedback or not req.feedback.strip():
+        raise HTTPException(status_code=422, detail='Feedback darf nicht leer sein.')
+    if req.project_id not in PROJECTS:
+        raise HTTPException(status_code=422, detail=f'Unbekannte project_id: {req.project_id}')
+    if not re.fullmatch(r'session-\d{2}', req.session):
+        raise HTTPException(status_code=422, detail='Ungueltiges Session-Format (erwartet session-XX).')
+
+    cleaned_task_id = re.sub(r'[^A-Za-z0-9_-]', '', (req.task_id or '').strip())
+    task_id = cleaned_task_id or f'FEEDBACK-{uuid.uuid4().hex[:6].upper()}'
+
+    feedback_dir = REPO_ROOT / 'evidence' / req.session
+    feedback_dir.mkdir(parents=True, exist_ok=True)
+    feedback_file = feedback_dir / f'feedback_{task_id}.md'
+    feedback_file.write_text(req.feedback.strip(), encoding='utf-8')
+
+    job_id = uuid.uuid4().hex[:12]
+    job_data = {
+        'job_id': job_id,
+        'task_id': task_id,
+        'project_id': req.project_id,
+        'session': req.session,
+        'feedback_file': feedback_file.relative_to(REPO_ROOT).as_posix(),
+        'status': 'queued',
+        'workflow_id': None,
+        'summary': '',
+        'error': None,
+    }
+
+    with _FEEDBACK_LOCK:
+        _FEEDBACK_JOBS[job_id] = job_data
+
+    def _run_job() -> None:
+        with _FEEDBACK_LOCK:
+            _FEEDBACK_JOBS[job_id]['status'] = 'running'
+        try:
+            res = _execute_feedback_pipeline(
+                task_id=task_id,
+                project_id=req.project_id,
+                session=req.session,
+                feedback=req.feedback.strip(),
+                parent_workflow_id=req.parent_workflow_id,
+            )
+            wf_id = res.get('workflow_id') or res.get('task_id') or task_id
+            summary_text = str(res.get('summary', res))
+            with _FEEDBACK_LOCK:
+                _FEEDBACK_JOBS[job_id]['status'] = 'completed'
+                _FEEDBACK_JOBS[job_id]['workflow_id'] = wf_id
+                _FEEDBACK_JOBS[job_id]['summary'] = summary_text
+            try:
+                generate_static_dashboard()
+            except Exception:
+                pass
+        except Exception as e:
+            with _FEEDBACK_LOCK:
+                _FEEDBACK_JOBS[job_id]['status'] = 'failed'
+                _FEEDBACK_JOBS[job_id]['error'] = str(e)
+
+    if req.run_sync:
+        _run_job()
+    else:
+        threading.Thread(target=_run_job, daemon=True).start()
+
+    with _FEEDBACK_LOCK:
+        return JSONResponse(content=_FEEDBACK_JOBS[job_id])
+
+
+@router.get('/api/dashboard/feedback/{job_id}')
+async def get_dashboard_feedback_status(job_id: str) -> JSONResponse:
+    with _FEEDBACK_LOCK:
+        job = _FEEDBACK_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail='Feedback-Job nicht gefunden.')
+    return JSONResponse(content=job)
 
 # --- CLI Entry Point ---
 

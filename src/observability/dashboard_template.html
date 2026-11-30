@@ -560,6 +560,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <button class='nav-btn' data-tab='workflow'>⚙️ Agentic Workflow Drill-Down</button>
     <button class='nav-btn' data-tab='costs'>💰 Kosten & Usage-Analyse</button>
     <button class='nav-btn' data-tab='experiment'>🧪 Experiment R-02 & Briefing</button>
+    <button class='nav-btn' data-tab='feedback'>📝 Dozenten-Feedback</button>
   </div>
   <div class='sidebar-footer'>
     PepeGroup v2.4 · Secure Core
@@ -714,6 +715,75 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
         </div>
       </div>
     </div>
+
+    <!-- VIEW 6: FEEDBACK -->
+    <div id='feedback' class='tab-content'>
+      <div class='card' style='display:flex; flex-direction:column; gap:16px;'>
+        <h3 style='color:var(--accent);'>Dozenten-Feedback nach Abnahme einspielen & Pipeline starten</h3>
+        <div style='display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;'>
+          <div style='display:flex; flex-direction:column; gap:6px;'>
+            <label style='font-size:12px; color:var(--text-muted);'>Mandant / Projekt</label>
+            <select id='fbProjectSelect' class='run-select'>
+              <option value='client-02'>client-02 · HansePack HP-V2</option>
+              <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
+            </select>
+          </div>
+          <div style='display:flex; flex-direction:column; gap:6px;'>
+            <label style='font-size:12px; color:var(--text-muted);'>Session</label>
+            <select id='fbSessionSelect' class='run-select'>
+              <option value='session-08'>session-08</option>
+              <option value='session-07'>session-07</option>
+              <option value='session-06'>session-06</option>
+              <option value='session-05'>session-05</option>
+              <option value='session-04'>session-04</option>
+              <option value='session-03'>session-03</option>
+            </select>
+          </div>
+          <div style='display:flex; flex-direction:column; gap:6px;'>
+            <label style='font-size:12px; color:var(--text-muted);'>Task-ID</label>
+            <input type='text' id='fbTaskId' placeholder='Task-ID z.B. FEEDBACK-T8' style='background:rgba(15,23,42,0.9); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:8px; font-size:13px; outline:none;'>
+          </div>
+        </div>
+        <div style='display:flex; align-items:center; gap:12px; flex-wrap:wrap;'>
+          <label style='background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); color:var(--accent); padding:8px 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;'>
+            📄 .md-Datei laden (oder unten per Copy & Paste einfügen)
+            <input type='file' id="feedbackFileInput" accept='.md,.txt' style='display:none;'>
+          </label>
+          <span id='fbFileLabel' style='font-size:12px; color:var(--text-muted);'>Keine Datei ausgewählt</span>
+        </div>
+        <div style='display:flex; flex-direction:column; gap:6px;'>
+          <label style='font-size:12px; color:var(--text-muted);'>Abnahme-Feedback (Markdown / Text)</label>
+          <textarea id="feedbackTextarea" rows='8' placeholder='Hier das Abnahme-Feedback vom Dozenten einfügen oder oben eine .md-Datei auswählen...' style='width:100%; background:rgba(7,11,20,0.75); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-size:13px; resize:vertical;'></textarea>
+        </div>
+        <div style='display:flex; gap:12px;'>
+          <button class='copy-btn' onclick='submitInstructorFeedback()'>🚀 Feedback durch Pipeline & Agents ausführen</button>
+          <button class='close-btn' style='width:auto; height:auto; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:600; background:rgba(255,255,255,0.05);' onclick='clearFeedbackForm()'>Leeren</button>
+        </div>
+        <div id='feedbackStatusBox' style='margin-top:14px;'></div>
+      </div>
+    </div>
+
+    <!-- VIEW 5: EXPERIMENT -->
+    <div id='experiment' class='tab-content'>
+      <div class='split-grid'>
+        <div class='card' style='display:flex; flex-direction:column; gap:12px;'>
+          <h3 style='color:var(--accent);'>Controlled R-02 Comparison Table</h3>
+          <div class='table-container'>
+            <table>
+              <thead><tr><th>Condition</th><th>Baseline (T7)</th><th>New (T8)</th><th>Adapt Decision</th></tr></thead>
+              <tbody id='r02-table'></tbody>
+            </table>
+          </div>
+        </div>
+        <div class='card' style='display:flex; flex-direction:column; gap:12px;'>
+          <div style='display:flex; justify-content:space-between; align-items:center;'>
+            <h3 style='color:var(--accent);'>Documentation Agent Markdown Briefing</h3>
+            <button class='copy-btn' onclick='copyBriefing()'>Copy Briefing</button>
+          </div>
+          <div class='markdown-preview' id='briefing'></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -836,7 +906,8 @@ function setActiveTab(tabId) {
     'mapping': ['Requirements & Solution Mapping', 'Traceability from customer specifications to automated agent solutions'],
     'workflow': ['Agentic Workflow Drill-Down', 'Multi-Agent pipeline execution graph and chronological trace steps'],
     'costs': ['Cost Analytics & Optimization', 'Stage-wise optimization curves and multi-tenant budget allocations'],
-    'experiment': ['Experiment R-02 & Briefing', 'Controlled comparison table and Documentation Agent briefing viewer']
+    'experiment': ['Experiment R-02 & Briefing', 'Controlled comparison table and Documentation Agent briefing viewer'],
+    'feedback': ['Dozenten-Feedback & Auto-Korrektur', 'Abnahme-Feedback per Copy & Paste oder .md-Datei einspielen und direkt durch unsere Pipeline & Agents umsetzen']
   };
   if (titles[tabId]) {
     document.getElementById('viewTitle').innerText = titles[tabId][0];
@@ -1578,6 +1649,83 @@ document.getElementById('runSelect').onchange = () => {
   renderCosts();
   renderExperiment();
 };
+
+document.getElementById('feedbackFileInput').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('fbFileLabel').innerText = file.name;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    document.getElementById('feedbackTextarea').value = evt.target.result;
+  };
+  reader.readAsText(file);
+};
+
+function clearFeedbackForm() {
+  document.getElementById('feedbackTextarea').value = '';
+  document.getElementById('fbFileLabel').innerText = 'Keine Datei ausgewählt';
+  document.getElementById('feedbackFileInput').value = '';
+  document.getElementById('feedbackStatusBox').innerHTML = '';
+}
+
+function submitInstructorFeedback() {
+  const feedback = document.getElementById('feedbackTextarea').value.trim();
+  const project_id = document.getElementById('fbProjectSelect').value;
+  const session = document.getElementById('fbSessionSelect').value;
+  const task_id = document.getElementById('fbTaskId').value.trim() || null;
+  const parent_workflow_id = document.getElementById('runSelect').value || null;
+  const box = document.getElementById('feedbackStatusBox');
+
+  if (!feedback) {
+    box.innerHTML = '<div style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); padding:12px; border-radius:8px; color:#f87171;">Bitte geben Sie Abnahme-Feedback ein oder laden Sie eine .md-Datei.</div>';
+    return;
+  }
+
+  if (window.location.protocol === 'file:') {
+    box.innerHTML = '<div style="background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); padding:16px; border-radius:8px; color:#fbbf24;"><strong>Live-Execution Required:</strong> File protocol detected. Live pipeline execution requires starting the FastAPI server:<br><code style="background:rgba(0,0,0,0.3); padding:4px 8px; border-radius:4px; display:inline-block; margin-top:8px;">python -m src.observability.dashboard --serve --port 8080</code><br><span style="font-size:12px; color:var(--text-muted); display:block; margin-top:6px;">Under FastAPI, this automatically triggers <code style="color:var(--accent);">feature_pipeline</code> with your feedback.</span></div>';
+    return;
+  }
+
+  box.innerHTML = '<div style="background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); padding:12px; border-radius:8px; color:var(--accent);">🚀 Feedback eingereicht. Pipeline startet... (<span id="fbJobStatus">queued</span>)</div>';
+
+  fetch('/api/dashboard/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedback, project_id, session, task_id, parent_workflow_id })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (!data.job_id) {
+      box.innerHTML = '<div style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); padding:12px; border-radius:8px; color:#f87171;">Fehler beim Starten des Jobs: ' + escapeHtml(data.error || 'Unbekannter Fehler') + '</div>';
+      return;
+    }
+    const jobId = data.job_id;
+    const pollInterval = setInterval(() => {
+      fetch('/api/dashboard/feedback/' + jobId)
+      .then(r => r.json())
+      .then(job => {
+        const statusEl = document.getElementById('fbJobStatus');
+        if (statusEl) statusEl.innerText = job.status;
+        if (job.status === 'completed' || job.status === 'failed') {
+          clearInterval(pollInterval);
+          if (job.status === 'completed') {
+            box.innerHTML = '<div style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:14px; border-radius:8px; color:var(--emerald);"><strong>✅ Pipeline erfolgreich abgeschlossen!</strong><br>Workflow-ID: <code style="color:var(--accent);">' + escapeHtml(job.workflow_id || '-') + '</code><br>Feedback-Datei: ' + escapeHtml(job.feedback_file || '-') + '</div>';
+            fetch('/api/dashboard/data').then(r => r.json()).then(newData => {
+              Object.assign(DATA, newData);
+              populateSessionSelect();
+              populateRunSelect();
+            }).catch(() => {});
+          } else {
+            box.innerHTML = '<div style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); padding:12px; border-radius:8px; color:#f87171;">❌ Pipeline fehlgeschlagen: ' + escapeHtml(job.error || 'Unbekannter Fehler') + '</div>';
+          }
+        }
+      }).catch(() => {});
+    }, 3000);
+  })
+  .catch(err => {
+    box.innerHTML = '<div style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); padding:12px; border-radius:8px; color:#f87171;">Netzwerkfehler beim Aufruf von /api/dashboard/feedback</div>';
+  });
+}
 
 // Initial boot
 populateSessionSelect();

@@ -19,6 +19,9 @@ def test_dashboard_html_has_multitenant_client_selector() -> None:
     assert res.status_code == 200
     assert 'id="clientSelect"' in res.text
     assert 'id="sessionSelect"' in res.text
+    assert 'id="feedbackTextarea"' in res.text
+    assert 'id="feedbackFileInput"' in res.text
+    assert "/api/dashboard/feedback" in res.text
     assert "PepeGroup Dashboard" in res.text
     assert "/api/dashboard/chat" in res.text
 

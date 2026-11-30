@@ -97,3 +97,46 @@ def test_dashboard_multitenant_projects_and_sessions() -> None:
     assert isinstance(by_project_costs, dict)
     assert "client-01" in by_project_costs and "client-02" in by_project_costs
 
+
+def test_dashboard_feedback_endpoint_validation_and_job_status(monkeypatch) -> None:
+    """Acceptance test: POST /api/dashboard/feedback validates input, triggers pipeline job, and GET status tracks it."""
+    from src.observability import dashboard as dash
+
+    called: dict[str, object] = {}
+
+    def fake_runner(**kwargs):
+        called.update(kwargs)
+        return {"workflow_id": "wf-fb-99999999", "status": "success", "calls": 6}
+
+    monkeypatch.setattr(dash, "_execute_feedback_pipeline", fake_runner)
+    test_app = FastAPI()
+    test_app.include_router(dashboard_router)
+    client = TestClient(test_app)
+
+    bad = client.post("/api/dashboard/feedback", json={"feedback": "   ", "project_id": "client-02"})
+    assert bad.status_code == 422
+
+    bad_proj = client.post("/api/dashboard/feedback", json={"feedback": "Fix spacing", "project_id": "../evil"})
+    assert bad_proj.status_code == 422
+
+    ok = client.post(
+        "/api/dashboard/feedback",
+        json={
+            "feedback": "Bitte Versandhinweis in HP-V2 praezisieren.",
+            "project_id": "client-02",
+            "session": "session-08",
+            "task_id": "FB-TEST-01",
+            "run_sync": True,
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["job_id"]
+    assert body["status"] in ("queued", "running", "completed")
+    assert called.get("task_id") == "FB-TEST-01"
+
+    st = client.get(f"/api/dashboard/feedback/{body['job_id']}")
+    assert st.status_code == 200
+    assert st.json()["job_id"] == body["job_id"]
+
+
