@@ -159,6 +159,7 @@ def test_documentation_agent_generates_ai_ready_markdown_and_traces(tmp_path: Pa
     assert "Argumentationspunkte für das Dozenten-Gespräch" in md_text
     assert "68 passed in 0.52s" in md_text
     assert "9b0ea3e" in md_text
+    assert "> [!WARNING]" in md_text or "> [!CAUTION]" in md_text, "Problems must be rendered as GitHub Markdown Alerts"
 
     updated_lines = [json.loads(x) for x in trace_path.read_text(encoding="utf-8").splitlines() if x.strip()]
     assert updated_lines[-1]["agent"] == "documentation_agent"

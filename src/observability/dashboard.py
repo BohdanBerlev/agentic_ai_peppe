@@ -150,6 +150,25 @@ def _load_task_sheet_mappings(by_session_task: dict[str, list[dict[str, Any]]], 
 
 # --- Workflow Run Parsing ---
 
+def _load_run_briefings() -> dict[str, dict[str, str]]:
+    """Scan docs/runs/ for .md files and extract 8-hex short IDs from file stems."""
+    briefings: dict[str, dict[str, str]] = {}
+    runs_dir = REPO_ROOT / 'docs' / 'runs'
+    if runs_dir.exists():
+        for md_file in runs_dir.rglob('*.md'):
+            match = re.search(r'([0-9a-f]{8})$', md_file.stem, re.IGNORECASE)
+            if match:
+                short_id = match.group(1).lower()
+                try:
+                    briefings[short_id] = {
+                        'path': md_file.relative_to(REPO_ROOT).as_posix(),
+                        'markdown': md_file.read_text(encoding='utf-8')
+                    }
+                except Exception:
+                    pass
+    return briefings
+
+
 def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
     """Scan evidence/session-08 down to evidence/session-03 for workflow runs.
     
@@ -159,6 +178,7 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
     evidence_dir = REPO_ROOT / 'evidence'
     if not evidence_dir.exists():
         return []
+    briefings_map = _load_run_briefings()
     
     sessions = ('session-08', 'session-07', 'session-06', 'session-05', 'session-04', 'session-03')
     runs: list[dict[str, Any]] = []
@@ -327,9 +347,12 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
                 elif not tests_passed:
                     pytest_summary_str = "Tests fehlgeschlagen"
                 
+                b = briefings_map.get(short_id.lower()) or {}
                 run_data = {
                     'workflow_id': workflow_id,
                     'short_id': short_id,
+                    'briefing_file': b.get('path', ''),
+                    'briefing_markdown': b.get('markdown', ''),
                     'session': session_name,
                     'session_name': session_name,
                     'task_id': task_id,

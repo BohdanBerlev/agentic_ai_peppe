@@ -76,6 +76,96 @@ class DocumentationState(TypedDict, total=False):
     error: str
 
 
+def _load_session_task_and_rubric(session_folder: str) -> str:
+    """Map session folders to task sheets and evaluation rubrics, returning a compact excerpt (~1500 chars each)."""
+    match = re.search(r"(\d+)", session_folder or "")
+    if not match:
+        return ""
+    num = int(match.group(1))
+    if 3 <= num <= 5:
+        sub_folder = "session-03-05"
+    elif 6 <= num <= 8:
+        sub_folder = "session-06-08"
+    else:
+        sub_folder = f"session-{num:02d}"
+    folder_path = REPO_ROOT / "task sheets" / sub_folder
+    if not folder_path.is_dir():
+        folder_path = REPO_ROOT / "task sheets"
+    if not folder_path.is_dir():
+        return ""
+    num_pad = f"{num:02d}"
+    task_text = ""
+    rubric_text = ""
+    for path in sorted(folder_path.rglob("*.md")):
+        name_low = path.name.lower()
+        if f"_{num_pad}" in name_low or f"termin_{num}" in name_low or f"session_{num_pad}" in name_low or sub_folder in path.as_posix():
+            try:
+                raw = path.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+            if ("aufgaben" in name_low or "task" in name_low) and not task_text:
+                task_text = f"Aufgabenblatt ({path.name}):\n{raw[:1500]}"
+            elif ("bewertung" in name_low or "rubric" in name_low) and not rubric_text:
+                rubric_text = f"Bewertungsraster ({path.name}):\n{raw[:1500]}"
+    excerpts = [ex for ex in (task_text, rubric_text) if ex]
+    return "\n\n".join(excerpts) if excerpts else ""
+
+
+def _collect_problem_alerts(steps: list[dict[str, Any]], res_state: dict[str, Any], problems_and_resolutions: list[str]) -> list[tuple[str, str]]:
+    """Deterministically scan steps, result state, and problems for errors, failed tests, security risks, or retries."""
+    alerts: list[tuple[str, str]] = []
+    seen_alerts = set()
+    
+    for step in steps:
+        st = str(step.get("status", "")).lower()
+        r_st = str(step.get("result_status", "")).lower()
+        if st in ("error", "invalid_output", "failed") or r_st == "changes_requested":
+            sev = "CAUTION" if st in ("error", "failed") or r_st == "changes_requested" else "WARNING"
+            msg = f"Agent `{step.get('agent', 'unknown')}` (Rolle: `{step.get('role', 'n/a')}`, Modell: `{step.get('model', 'n/a')}`) meldete Status `{st}` / Result-Status `{r_st}`."
+            key = (sev, msg)
+            if key not in seen_alerts:
+                seen_alerts.add(key)
+                alerts.append(key)
+        
+    impl_attempts = res_state.get("impl_attempts", 1)
+    qa_sec = res_state.get("qa_security") or {}
+    pytest_exec = qa_sec.get("pytest_execution") or {}
+    tests_passed = pytest_exec.get("tests_passed")
+    
+    if impl_attempts > 1:
+        msg = f"Implementierungsversuche (`impl_attempts`) betrugen {impl_attempts} (Retry erforderlich)."
+        key = ("WARNING", msg)
+        if key not in seen_alerts:
+            seen_alerts.add(key)
+            alerts.append(key)
+            
+    if tests_passed is False:
+        msg = "Pytest-Ausführung meldete fehlgeschlagene Tests (`tests_passed=False`)."
+        key = ("CAUTION", msg)
+        if key not in seen_alerts:
+            seen_alerts.add(key)
+            alerts.append(key)
+            
+    sec_risks = qa_sec.get("security_risks") or []
+    for risk in sec_risks:
+        if risk:
+            msg = f"Sicherheitsrisiko erkannt: {risk}"
+            key = ("WARNING", msg)
+            if key not in seen_alerts:
+                seen_alerts.add(key)
+                alerts.append(key)
+                
+    for prob in problems_and_resolutions:
+        if prob:
+            sev = "CAUTION" if any(k in prob.lower() for k in ("error", "fail", "blocker", "critical")) else "WARNING"
+            key = (sev, prob)
+            if key not in seen_alerts:
+                seen_alerts.add(key)
+                alerts.append(key)
+                
+    return alerts
+
+
 def _discover_session_sheets(session_folder: str) -> tuple[str, str]:
     """Locate matching Aufgabenblatt and Bewertungsraster excerpts for the given session folder (e.g. session-08)."""
     match = re.search(r"(\d+)", session_folder or "")
@@ -324,17 +414,30 @@ def _render_markdown_document(
         lines.append(f"- Implementierungs-Zusammenfassung: {impl.get('summary', 'Siehe Trace-Artefakte.')}")
 
     lines.extend(["", "---", "", "## 4. Aufgetretene Probleme, Gate-Warnungen & Wie wir sie gelöst haben", ""])
+    
+    alerts = _collect_problem_alerts(agent_steps, res_state, synthesis.problems_and_resolutions)
+    if alerts:
+        for sev, details in alerts:
+            lines.append(f"> [!{sev}]")
+            lines.append(f"> **Problem / Hinweis:** {details}")
+            lines.append(">")
+    else:
+        lines.append("> [!NOTE]")
+        lines.append("> Alle Agenten-Schritte und Qualitäts-Gates liefen ohne Fehler oder Warnungen durch.")
+        lines.append(">")
+
     if synthesis.problems_and_resolutions:
+        lines.append("")
+        lines.append("### Synthetisierte Problemanalyse")
         for prob in synthesis.problems_and_resolutions:
             lines.append(f"- {prob}")
+            
     rev_warnings = latest_human.get("reviewed_warnings") or human_app.get("reviewed_warnings") or []
     if rev_warnings:
         lines.append("")
         lines.append("**Explizit am Human Gate geprüfte Vorstufen-Warnungen (`reviewed_warnings`):**")
         for w in rev_warnings:
             lines.append(f"- {w}")
-    elif not synthesis.problems_and_resolutions:
-        lines.append("- Keine kritischen Blocker im finalen Durchlauf aufgetreten.")
 
     lines.extend(["", "---", "", "## 5. Mapping auf Aufgabenstellung & Bewertungsraster (Vorlage für den Dozenten)", ""])
     if synthesis.rubric_mapping:
@@ -402,6 +505,9 @@ def build_documentation_graph(llm: Any | None = None, *, trace_context: dict[str
 
             session_folder = state.get("session_folder") or "session-08"
             task_sheet, rubric_sheet = _discover_session_sheets(session_folder)
+            combined_session_context = _load_session_task_and_rubric(session_folder)
+            if combined_session_context:
+                task_sheet = combined_session_context if not task_sheet else f"{task_sheet}\n\n{combined_session_context}"
             if task_sheet or rubric_sheet:
                 trace_ctx["tools"].append("read_session_rubric_and_tasks")
 
@@ -477,9 +583,9 @@ def build_documentation_graph(llm: Any | None = None, *, trace_context: dict[str
             content=(
                 "Du bist der Documentation & Release Briefing Engineer von Team 3 (PepeGroup). "
                 "Erstelle für deine Teamkollegen und für die Präsentation beim Dozenten eine glasklare, "
-                "verständliche deutsche Auswertung dieses Pipeline-Durchlaufs. Erkläre nachvollziehbar, "
-                "WIE und WARUM die Lösung so aufgebaut wurde, welche Probleme/Retries auftraten und wie "
-                "das Ergebnis auf Aufgabenstellung und Bewertungsraster einzahlt.\n"
+                "verständliche deutsche Auswertung dieses Pipeline-Durchlaufs. Erkläre technisch präzise WAS getan wurde "
+                "und logisch WARUM sowie WIE jeder Agentenschritt ablief (unter strikter Verwendung der echten Aufgabenblätter "
+                "und Bewertungsraster der Session; erfinde niemals unzusammenhängende CR-02-Versandregeln für Dashboard- oder andere Läufe!). "
                 "Antworte AUSSCHLIESSLICH mit validem JSON exakt nach diesem Schema:\n"
                 "{\n"
                 '  "status_str": "approved",\n'
@@ -492,7 +598,7 @@ def build_documentation_graph(llm: Any | None = None, *, trace_context: dict[str
                 "  ],\n"
                 '  "instructor_pitch_points": ["Starkes Argument 1 für den Dozenten", "Argument 2"],\n'
                 '  "lessons_learned": ["Erkenntnis 1", "Erkenntnis 2"]\n'
-                "}"
+                '}'
             )
         )
 
@@ -502,9 +608,9 @@ def build_documentation_graph(llm: Any | None = None, *, trace_context: dict[str
         if state.get("issue_excerpt"):
             prompt_parts.append(state["issue_excerpt"])
         if state.get("task_sheet_excerpt"):
-            prompt_parts.append(state["task_sheet_excerpt"])
+            prompt_parts.append(f"Echtes Aufgabenblatt & Kontext:\n{state['task_sheet_excerpt']}")
         if state.get("rubric_excerpt"):
-            prompt_parts.append(state["rubric_excerpt"])
+            prompt_parts.append(f"Echtes Bewertungsraster:\n{state['rubric_excerpt']}")
 
         trace_ctx["calls"] += 1
         response = llm.invoke([system, HumanMessage(content="\n\n".join(prompt_parts))])

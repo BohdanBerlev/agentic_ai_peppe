@@ -1342,11 +1342,9 @@ function renderExperiment() {
   const run = runs.find(r => r.workflow_id === runId) || runs[0] || {};
 
   const briefingEl = document.getElementById('briefing');
-  const isCr02Release = (run.task_id === 'CR-02' && (run.workflow_id || '').startsWith('7734602e'));
-  
-  if (clientVal === 'client-01' || !isCr02Release) {
-    const stepsText = (run.steps || []).map(s => `- **${s.agent}** (${s.role}): ${s.status || 'ok'} in ${s.duration_seconds || 0}s (${s.estimated_cost_credits || 0} Cr.)`).join('\n') || '- No step details recorded';
-    briefingEl.innerText = `# Run Briefing: ${run.task_id || 'Task'} (${(run.workflow_id || '').slice(0, 8)})
+  let dynamicRunMd = '';
+  const stepsText = (run.steps || []).map(s => `- **${s.agent}** (${s.role}): ${s.status || 'ok'} in ${s.duration_seconds || 0}s (${s.estimated_cost_credits || 0} Cr.)`).join('\n') || '- No step details recorded';
+  dynamicRunMd = `# Run Briefing: ${run.task_id || 'Task'} (${(run.workflow_id || '').slice(0, 8)})
 
 - **Project:** ${run.project_id || clientVal}
 - **Session:** ${run.session || 'session-01'}
@@ -1359,9 +1357,35 @@ function renderExperiment() {
 
 ### Step Summaries:
 ${stepsText}`;
-  } else {
-    briefingEl.innerText = DATA.briefing_markdown || '# R-02 Experiment Briefing\n\nControlled evaluation across C1-C4 comparing F-BASE-T7 vs F-NEW-T8.';
-  }
+
+  const mdText = (run.briefing_markdown && run.briefing_markdown.trim()) ? run.briefing_markdown : dynamicRunMd;
+  const mdSourceLabel = run.briefing_file ? ('📄 ' + run.briefing_file) : '⚙️ Dynamisch aus Trace erzeugt (kein .md-Briefing hinterlegt)';
+  window._ACTIVE_BRIEFING_MD = mdText;
+
+  const lines = mdText.split('\n');
+  let htmlBuf = `<div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border);">${escapeHtml(mdSourceLabel)}</div>`;
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('> [!CAUTION]')) {
+      const content = trimmed.replace(/^> \[!CAUTION\]\s*/, '');
+      htmlBuf += `<div style="background:rgba(239,68,68,0.15); border-left:4px solid #ef4444; padding:8px 12px; margin:6px 0; border-radius:4px; color:#f87171;"><strong>CAUTION:</strong> ${escapeHtml(content)}</div>`;
+    } else if (trimmed.startsWith('> [!WARNING]')) {
+      const content = trimmed.replace(/^> \[!WARNING\]\s*/, '');
+      htmlBuf += `<div style="background:rgba(245,158,11,0.15); border-left:4px solid #f59e0b; padding:8px 12px; margin:6px 0; border-radius:4px; color:#fbbf24;"><strong>WARNING:</strong> ${escapeHtml(content)}</div>`;
+    } else if (trimmed.startsWith('> [!NOTE]')) {
+      const content = trimmed.replace(/^> \[!NOTE\]\s*/, '');
+      htmlBuf += `<div style="background:rgba(56,189,248,0.15); border-left:4px solid #38bdf8; padding:8px 12px; margin:6px 0; border-radius:4px; color:#38bdf8;"><strong>NOTE:</strong> ${escapeHtml(content)}</div>`;
+    } else if (trimmed.startsWith('# ')) {
+      htmlBuf += `<h2 style="font-size:15px; color:var(--accent); margin:10px 0 6px 0;">${escapeHtml(trimmed.replace(/^#\s+/, ''))}</h2>`;
+    } else if (trimmed.startsWith('### ')) {
+      htmlBuf += `<h4 style="font-size:13px; color:var(--indigo); margin:8px 0 4px 0;">${escapeHtml(trimmed.replace(/^###\s+/, ''))}</h4>`;
+    } else if (trimmed.startsWith('- ')) {
+      htmlBuf += `<div style="margin:2px 0; padding-left:12px;">• ${escapeHtml(trimmed.replace(/^-\s+/, ''))}</div>`;
+    } else if (trimmed) {
+      htmlBuf += `<div style="margin:4px 0;">${escapeHtml(trimmed)}</div>`;
+    }
+  });
+  briefingEl.innerHTML = htmlBuf;
 
   const r02Table = document.getElementById('r02-table');
   r02Table.innerHTML = '';
@@ -1470,7 +1494,7 @@ function sendChat() {
 }
 
 function copyBriefing() {
-  const text = DATA.briefing_markdown || document.getElementById('briefing').innerText;
+  const text = window._ACTIVE_BRIEFING_MD || DATA.briefing_markdown || '';
   navigator.clipboard.writeText(text).then(() => {
     alert('Briefing markdown copied to clipboard successfully!');
   });
