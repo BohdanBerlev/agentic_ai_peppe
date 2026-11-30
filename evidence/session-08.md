@@ -24,10 +24,10 @@ Referenz: [`docs/Review/Feedback_Session_07_Team_3.md`](../docs/Review/Feedback_
 | :--- | :--- | :--- | :--- | :--- |
 | **Produkt 01 (Nordwerk)** | `DavidPisark/Nordwerk-Industrie-Service-Website` (`main`) | `d140f26` | **`d140f26`** (`T6-NORDWERK-FROZEN`) | ✅ Unverändert & separat startbar (`B5`) |
 | **Produkt 02 Historisch (`HP-V1`)** | `Vanitas50/client-02-quotation` (Tag `Q-BASE`) | `2dfb7ae` | **`dfb7604`** (Tag: **`Q-BASE`**) | ✅ Eingefrorener T7-Stand (`64 passed` unter `HP-V1`) |
-| **Produkt 02 Release (`HP-V2`, `CR-02`)** | `Vanitas50/client-02-quotation` (`main`) | `7394deb` (`issue_cr02.md` & `HP-V2`-Tests) | **`9b0ea3e`** (Tag: **`HP-V2-v1.0`**, zuvor `d0bebf8`) | ✅ `68 passed`, frischer Checkout ohne Factory geprüft |
+| **Produkt 02 Release (`HP-V2`, `CR-02`)** | `Vanitas50/client-02-quotation` (`main`) | `7394deb` (`issue_cr02.md` & `HP-V2`-Tests) | **`9b0ea3e`** Code / **`622413e`** Handover (Tag: **`HP-V2-v1.0`**) | ✅ `68 passed`, frischer Checkout ohne Factory geprüft |
 | **Isolierter Fehlerstand (aus T7)** | `Vanitas50/client-02-quotation` (`t7-fault-injection-q03`) | `d0b16d5` | `e91db5c` *(nicht in `main`!)* | ⛔ Isolierter Negativ-Nachweis |
 | **Factory-Baseline (`F-BASE-T7`)** | `BohdanBerlev/agentic_ai_peppe` | `dde1ea1` | **`0d3a93a`** (Tag: **`F-BASE-T7`**) | ✅ Basis vor T8-Intervention |
-| **Factory-Verbesserung (`F-NEW-T8`)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `6e6429d` | **`000e4d4`** (Tag **`F-NEW-T8`** auf `36a9dd4` + 3-Rollen-VRAM & Early-Exit Gate) | ✅ `103 passed, 2 skipped` (`pytest`) |
+| **Factory-Verbesserung (`F-NEW-T8`)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `6e6429d` | **`0ede261`** (Tag **`F-NEW-T8`** auf `36a9dd4` + 3-Rollen-VRAM, Doc-Agent, Dashboard & Chatbot) | ✅ `110 passed, 2 skipped` (`pytest`) |
 | **Isoliertes `R-02`-Experiment (T8)** | Temp-Klon von `Q-BASE` (`dfb7604`) | `dfb7604` (`HP-V1`) | Patch [`r02-fnew-run1.patch`](session-08/r02-fnew-run1.patch) *(nicht in Kundenrelease!)* | 🧪 Isolierter Vergleichslauf |
 
 ---
@@ -69,11 +69,11 @@ Vollständige Einzelbuchungen ohne doppelte Stunden: **[`costs/usage.csv`](../co
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | **Termin 6** (`HP-V1` Kern & Onboarding) | `158,33` M + `37,09` A = **`195,42 Cr.`** *(inkl. `75,00 Cr.` Projektstart)* | — | `75,00 Cr.` (`0,75 h` Registry & Guard) | `14,00 Cr.` *(14 Runs)* | **`284,42 Cr.`** |
 | **Termin 7** (`HP-V1` Web-UI, Export & Gate) | `133,33` M + `87,36` A = **`220,69 Cr.`** *(inkl. Fault-Test & Fehllauf)* | `25,00` M + `18,12` A = **`43,12 Cr.`** | `50,00 Cr.` (`0,50 h` Gate-Tests T7) | `9,00 Cr.` *(9 Runs)* | **`322,81 Cr.`** |
-| **Termin 8** (`CR-02` `HP-V2` & `F-NEW-T8`) | `53,75` M + `167,78` A = **`221,53 Cr.`** *(inkl. Dual-Model-Release `11,94`, `qwen3.5:9b` `40,74` + 6 VRAM-Benchmarks `115,10`)* | `1,25` M + `17,28` A = **`18,53 Cr.`** | `50,00 Cr.` (`0,50 h` `F-NEW-T8` + Gate-Guard) | `10,00 Cr.` *(10 Runs)* | **`300,06 Cr.`** |
-| **GESAMT T6–T8** | **`637,64 Credits`** | **`61,65 Credits`** | **`175,00 Credits`** | **`33,00 Credits`** | **`907,29 Credits`** *(exakt `907,29` in `usage.csv`)* |
+| **Termin 8** (`CR-02` `HP-V2` & `F-NEW-T8`) | `53,75` M + `170,57` A = **`224,32 Cr.`** *(inkl. Dual-Model-Release `11,94`, Post-Pipeline Cost/Doc-Agent `2,79`, `qwen3.5:9b` `40,74` + 6 VRAM-Benchmarks `115,10`)* | `1,25` M + `17,28` A = **`18,53 Cr.`** | `50,00 Cr.` (`0,50 h` `F-NEW-T8` + Gate-Guard) | `12,00 Cr.` *(12 Runs)* | **`304,85 Cr.`** |
+| **GESAMT T6–T8** | **`640,43 Credits`** | **`61,65 Credits`** | **`175,00 Credits`** | **`35,00 Credits`** | **`912,08 Credits`** *(exakt `912,07` ungerundet in `usage.csv`)* |
 
 - **Budgetabweichung gegenüber Plan aus Termin 6 (`779,42 Credits` Gesamtplan = `279,42` T6 + `300,00` T7 + `200,00` T8-Reserve):**  
-  `Ist 907,29 Credits vs. Plan 779,42 Credits -> Abweichung +127,87 Credits (+16,41 %), vollständig begründet durch die 6 transparenten Dual-Model- & VRAM-Optimierungs-Benchmarks (115,10 Cr.) sowie den parallelen Single-/Dual-Model-Nachweis; der finale optimierte Dual-Model-Release-Lauf (7734602e) benötigte selbst nur noch 11,94 Credits (9 Calls, 204,79 s).` *(Wichtig: Es wird kein Euro-Gewinn abgeleitet; Nordwerk [statisches HTML/CSS] und HansePack [deterministische Python/FastAPI-Rechenlogik] sind fachlich verschiedene Produkte und werden nicht als direkter Vorher-/Nachher-Sparbenchmark fehlinterpretiert).*
+  `Ist 912,08 Credits vs. Plan 779,42 Credits -> Abweichung +132,66 Credits (+17,02 %), vollständig begründet durch die 6 transparenten Dual-Model- & VRAM-Optimierungs-Benchmarks (115,10 Cr.), Post-Pipeline Cost-/Doc-Agent (2,79 Cr.) sowie den parallelen Single-/Dual-Model-Nachweis; der finale optimierte Dual-Model-Release-Lauf (7734602e) benötigte selbst nur noch 11,94 Credits (9 Calls, 204,79 s).` *(Wichtig: Es wird kein Euro-Gewinn abgeleitet; Nordwerk [statisches HTML/CSS] und HansePack [deterministische Python/FastAPI-Rechenlogik] sind fachlich verschiedene Produkte und werden nicht als direkter Vorher-/Nachher-Sparbenchmark fehlinterpretiert).*
 
 ### 4.2 Drei konkret belegte Antworten zu Wiederverwendung & Wirtschaftlichkeit (`C4`, `L8.4`)
 
