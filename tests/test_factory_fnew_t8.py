@@ -336,3 +336,19 @@ def test_integration_parser_normalizes_small_model_json_and_pytest_maxfail(tmp_p
     assert res["tests_passed"] is False
     assert "--maxfail=1" in res["command"]
     assert "assert 1 == 2" in res["output_excerpt"]
+
+
+def test_google_provider_shares_rate_limiter_across_roles_and_threads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify teammates on Google Gemini share one thread-safe rate limiter across planner/worker/reviewer roles."""
+    from src.app.settings import Settings
+    from src.llm import factory as llm_factory
+
+    monkeypatch.setattr(llm_factory, "resolve_google_model", lambda req, key: "gemini-3.8-flash")
+    settings = Settings(llm_provider="google", llm_model="gemini-3.8-flash", llm_api_key="dummy-test-key")
+
+    m_planner = llm_factory.get_chat_model(settings, json_mode=True, role="planner")
+    m_worker = llm_factory.get_chat_model(settings, json_mode=True, role="worker")
+    m_reviewer = llm_factory.get_chat_model(settings, json_mode=True, role="reviewer")
+
+    assert m_planner.rate_limiter is m_worker.rate_limiter
+    assert m_worker.rate_limiter is m_reviewer.rate_limiter

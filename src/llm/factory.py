@@ -50,6 +50,18 @@ def resolve_google_model(requested_model: str | None, api_key: str | None) -> st
     return "gemini-3.8-flash"
 
 
+@lru_cache(maxsize=1)
+def _get_shared_google_rate_limiter() -> Any:
+    """Return a single process-wide thread-safe rate limiter so parallel fan-out threads never burst 429 on Free-Tier keys."""
+    from langchain_core.rate_limiters import InMemoryRateLimiter
+
+    return InMemoryRateLimiter(
+        requests_per_second=0.25,
+        check_every_n_seconds=0.1,
+        max_bucket_size=1,
+    )
+
+
 def get_chat_model(
     settings: Settings | None = None,
     *,
@@ -117,7 +129,6 @@ def get_chat_model(
         )
 
     if settings.llm_provider == "google":
-        from langchain_core.rate_limiters import InMemoryRateLimiter
         from langchain_google_genai import ChatGoogleGenerativeAI
 
         # API-Key aus settings oder Umgebung auflösen
@@ -145,12 +156,8 @@ def get_chat_model(
         _logger.info("[factory] Google Gemini model resolved: %s (cached=%s)", model_name, resolve_google_model.cache_info().currsize > 0 if hasattr(resolve_google_model, 'cache_info') else False)
         print(f"🔧 [F-NEW] Google Gemini Modell aufgelöst: '{model_name}'", flush=True)
 
-        # Drosselung: max 15 Requests pro Minute für die Free-API (1 Request alle 4 Sekunden)
-        rate_limiter = InMemoryRateLimiter(
-            requests_per_second=0.25, 
-            check_every_n_seconds=0.1, 
-            max_bucket_size=1
-        )
+        # Gemeinsamer Thread-sicherer Rate-Limiter (max 15 RPM fuer Free-API, schuetzt auch parallele Fan-Out-Threads)
+        rate_limiter = _get_shared_google_rate_limiter()
         return ChatGoogleGenerativeAI(
             model=model_name,
             rate_limiter=rate_limiter,
