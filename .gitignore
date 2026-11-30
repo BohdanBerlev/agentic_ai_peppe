@@ -238,3 +238,4 @@ client-02-website/
 
 # Isolated temporary fault-injection working copies (Session 4)
 runs/
+.feedback_worktrees/

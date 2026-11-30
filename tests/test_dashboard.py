@@ -140,3 +140,31 @@ def test_dashboard_feedback_endpoint_validation_and_job_status(monkeypatch) -> N
     assert st.json()["job_id"] == body["job_id"]
 
 
+def test_dashboard_feedback_enforces_session_scope_and_tenant_match() -> None:
+    """Acceptance test: Feedback API must reject client/session mismatches and expose SESSION_SCOPE_MAP."""
+    from src.observability import dashboard as dash
+
+    assert hasattr(dash, "SESSION_SCOPE_MAP"), "SESSION_SCOPE_MAP must define allowed files & base commits per session"
+    scope_map = dash.SESSION_SCOPE_MAP
+    assert scope_map["session-07"]["project_id"] == "client-02"
+    assert scope_map["session-05"]["project_id"] == "client-01"
+    assert "quotation.py" in scope_map["session-06"]["allowed_files"]
+
+    test_app = FastAPI()
+    test_app.include_router(dashboard_router)
+    client = TestClient(test_app)
+
+    mismatch = client.post(
+        "/api/dashboard/feedback",
+        json={"feedback": "Bitte anpassen", "project_id": "client-02", "session": "session-05"},
+    )
+    assert mismatch.status_code == 422
+
+    mismatch2 = client.post(
+        "/api/dashboard/feedback",
+        json={"feedback": "Bitte anpassen", "project_id": "client-01", "session": "session-08"},
+    )
+    assert mismatch2.status_code == 422
+
+
+

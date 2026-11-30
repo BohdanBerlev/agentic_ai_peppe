@@ -31,6 +31,15 @@ router = APIRouter(tags=['dashboard'])
 _FEEDBACK_JOBS: dict[str, dict[str, Any]] = {}
 _FEEDBACK_LOCK = threading.Lock()
 
+SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
+    'session-03': {'project_id': 'client-01', 'base_ref': 'd140f26', 'allowed_files': ['index.html', 'styles.css', 'test_website.py'], 'test_targets': ['test_website.py']},
+    'session-04': {'project_id': 'client-01', 'base_ref': 'd140f26', 'allowed_files': ['index.html', 'styles.css', 'script.js', 'test_website.py'], 'test_targets': ['test_website.py']},
+    'session-05': {'project_id': 'client-01', 'base_ref': 'd140f26', 'allowed_files': ['index.html', 'index_en.html', 'styles.css', 'script.js', 'test_website.py'], 'test_targets': ['test_website.py']},
+    'session-06': {'project_id': 'client-02', 'base_ref': '5e7aa52', 'allowed_files': ['quotation.py', 'test_quotation.py'], 'test_targets': ['test_quotation.py']},
+    'session-07': {'project_id': 'client-02', 'base_ref': 'dfb7604', 'allowed_files': ['app.py', 'static/index.html', 'test_api_webui.py'], 'test_targets': ['test_api_webui.py', 'test_quotation.py']},
+    'session-08': {'project_id': 'client-02', 'base_ref': 'HEAD', 'allowed_files': ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py', 'HANDOVER_HP_V2.md'], 'test_targets': ['test_quotation.py', 'test_api_webui.py']}
+}
+
 # --- Task Sheet & Evaluation Rubric Parsing ---
 
 def _load_task_sheet_mappings(by_session_task: dict[str, list[dict[str, Any]]], runs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -938,33 +947,45 @@ def _execute_feedback_pipeline(
     feedback: str,
     parent_workflow_id: str | None = None,
 ) -> dict[str, Any]:
+    import subprocess
     from src.workflows.feature_pipeline import EngineeringTask, run_feature_pipeline
     from src.agents.backend_agent import my_backend_agent
 
     proj_cfg = PROJECTS[project_id]
-    checkout_path = REPO_ROOT / proj_cfg.checkout_dir
-    if project_id == 'client-02':
-        candidate_files = ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py']
-        candidate_tests = ['test_quotation.py', 'test_api_webui.py']
-    elif project_id == 'client-01':
-        candidate_files = ['index.html', 'styles.css', 'script.js', 'test_website.py']
-        candidate_tests = ['test_website.py']
-    else:
-        candidate_files = []
-        candidate_tests = []
+    checkout_dir_base = REPO_ROOT / proj_cfg.checkout_dir
+    scope = SESSION_SCOPE_MAP.get(session, {'base_ref': 'HEAD', 'allowed_files': proj_cfg.default_input_files, 'test_targets': proj_cfg.default_test_targets})
+    base_ref = scope.get('base_ref', 'HEAD')
 
-    existing_files = [f for f in candidate_files if (checkout_path / f).exists()]
-    input_files_list = existing_files if existing_files else list(proj_cfg.default_input_files)
-    existing_tests = [t for t in candidate_tests if (checkout_path / t).exists()]
-    test_targets_list = existing_tests if existing_tests else list(proj_cfg.default_test_targets)
+    worktree_dir = REPO_ROOT / '.feedback_worktrees' / f'{session}_{task_id}'
+    branch_name = f'feedback/{session}/{task_id}'
+    worktree_dir.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        res_wt = subprocess.run(['git', '-C', str(checkout_dir_base), 'worktree', 'add', '-B', branch_name, str(worktree_dir), base_ref], capture_output=True, text=True, timeout=15)
+        if res_wt.returncode != 0:
+            subprocess.run(['git', '-C', str(checkout_dir_base), 'worktree', 'add', '-B', branch_name, str(worktree_dir), 'HEAD'], capture_output=True, text=True, timeout=15)
+    except Exception:
+        pass
+
+    actual_target_dir = worktree_dir if worktree_dir.exists() else checkout_dir_base
+
+    authorized_inputs = [f for f in scope['allowed_files'] if (actual_target_dir / f).exists()]
+    if not authorized_inputs:
+        authorized_inputs = [f for f in proj_cfg.default_input_files if (actual_target_dir / f).exists()]
+        if not authorized_inputs:
+            authorized_inputs = list(proj_cfg.default_input_files)
+
+    test_targets = [f for f in scope['test_targets'] if (actual_target_dir / f).exists()]
+    if not test_targets:
+        test_targets = list(proj_cfg.default_test_targets)
 
     task = EngineeringTask(
         task_id=task_id,
         description=f'Dozenten-Feedback umsetzen ({project_id} / {session}):\n{feedback}',
         project_id=project_id,
-        target_dir=proj_cfg.checkout_dir,
-        input_files=input_files_list,
-        test_targets=test_targets_list,
+        target_dir=str(actual_target_dir),
+        input_files=authorized_inputs,
+        test_targets=test_targets,
         parent_workflow_id=parent_workflow_id,
         human_feedback=feedback,
     )
@@ -977,7 +998,26 @@ def _execute_feedback_pipeline(
         interactive=False,
         session_folder=session,
     )
-    return summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
+
+    scope_violations = []
+    if actual_target_dir != checkout_dir_base and actual_target_dir.exists():
+        try:
+            diff_names = subprocess.run(['git', '-C', str(actual_target_dir), 'diff', '--name-only'], capture_output=True, text=True, timeout=10)
+            changed_files = [line.strip() for line in diff_names.stdout.splitlines() if line.strip()]
+            allowed_set = set(scope.get('allowed_files', []))
+            for f in changed_files:
+                if f not in allowed_set:
+                    scope_violations.append(f)
+                    subprocess.run(['git', '-C', str(actual_target_dir), 'checkout', '--', f], capture_output=True, text=True, timeout=10)
+        except Exception:
+            pass
+
+    res_dict = summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
+    res_dict['isolated_branch'] = branch_name
+    res_dict['worktree_dir'] = str(actual_target_dir)
+    res_dict['allowed_files'] = authorized_inputs
+    res_dict['scope_violations'] = scope_violations
+    return res_dict
 
 @router.post('/api/dashboard/chat')
 async def answer_dashboard_question(
@@ -1072,6 +1112,8 @@ async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse
         raise HTTPException(status_code=422, detail=f'Unbekannte project_id: {req.project_id}')
     if not re.fullmatch(r'session-\d{2}', req.session):
         raise HTTPException(status_code=422, detail='Ungueltiges Session-Format (erwartet session-XX).')
+    if req.session not in SESSION_SCOPE_MAP or SESSION_SCOPE_MAP[req.session]['project_id'] != req.project_id:
+        raise HTTPException(status_code=422, detail=f'Session {req.session} gehoert nicht zu Projekt {req.project_id}.')
 
     cleaned_task_id = re.sub(r'[^A-Za-z0-9_-]', '', (req.task_id or '').strip())
     task_id = cleaned_task_id or f'FEEDBACK-{uuid.uuid4().hex[:6].upper()}'
@@ -1119,14 +1161,18 @@ async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse
             doc_report = res.get('documentation_report') or {}
             briefing_path = doc_report.get('markdown_path') or ''
 
-            proj_cfg = PROJECTS[req.project_id]
-            checkout_path = REPO_ROOT / proj_cfg.checkout_dir
+            isolated_branch = res.get('isolated_branch', '')
+            worktree_dir = res.get('worktree_dir', '')
+            allowed_files = res.get('allowed_files', [])
+            scope_violations = res.get('scope_violations', [])
+
+            target_repo_path = Path(worktree_dir) if worktree_dir and Path(worktree_dir).exists() else (REPO_ROOT / PROJECTS[req.project_id].checkout_dir)
             git_diff_stat = ''
             git_diff = ''
             try:
-                stat_proc = subprocess.run(['git', '-C', str(checkout_path), 'diff', '--stat'], capture_output=True, text=True, timeout=10)
+                stat_proc = subprocess.run(['git', '-C', str(target_repo_path), 'diff', '--stat'], capture_output=True, text=True, timeout=10)
                 git_diff_stat = stat_proc.stdout[:4000]
-                diff_proc = subprocess.run(['git', '-C', str(checkout_path), 'diff'], capture_output=True, text=True, timeout=10)
+                diff_proc = subprocess.run(['git', '-C', str(target_repo_path), 'diff'], capture_output=True, text=True, timeout=10)
                 git_diff = diff_proc.stdout[:4000]
             except Exception:
                 pass
@@ -1140,6 +1186,10 @@ async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse
                 _FEEDBACK_JOBS[job_id]['briefing_path'] = briefing_path
                 _FEEDBACK_JOBS[job_id]['git_diff_stat'] = git_diff_stat
                 _FEEDBACK_JOBS[job_id]['git_diff'] = git_diff
+                _FEEDBACK_JOBS[job_id]['isolated_branch'] = isolated_branch
+                _FEEDBACK_JOBS[job_id]['worktree_dir'] = worktree_dir
+                _FEEDBACK_JOBS[job_id]['allowed_files'] = allowed_files
+                _FEEDBACK_JOBS[job_id]['scope_violations'] = scope_violations
             try:
                 generate_static_dashboard()
             except Exception:
