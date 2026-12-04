@@ -98,3 +98,33 @@ Der vorliegende Ausnahmeantrag zur Nutzung der Google Gemini API wurde von der K
 Für die anstehenden Termine 7 (Responsive Browser-Weboberfläche für HansePack) und 8 (CR-02 & finale Abnahme) beantragt Team 3 hiermit die **Fortführung der Ausnahmegenehmigung für die Google Gemini API** (`gemini-3.5-flash-lite` bzw. `gemini-3.8-flash`) unter unveränderter Gültigkeit der vier verbindlichen Auflagen aus Abschnitt 6 (strikte Abrechnung nach Kurs-Kostenmodell, lückenlose Traces, Secrets-Isolation in `.env`, 100% Interoperabilität/Fallback zu lokalem Ollama und HAW-ICC).
 
 Sollte die Kursleitung keine Verlängerung für T7/T8 erteilen, wird die Factory für Termin 7 standardmäßig zu 100 % über das lokale Modell (`ollama`, `qwen3.5:9b` mit `num_ctx=8192`) bzw. den HAW-ICC betrieben.
+
+---
+
+## 8. Abschließende Provider-Governance-Klärung & Verlängerungsantrag für Kunde 02 (HansePack, Termine 6–8)
+
+**Kunde / Projekt:** HansePack Handelsgesellschaft (`client-02`, `client-02-quotation`)  
+**Geltungsbereich:** Termine 6, 7 und 8 (`session-06` bis `session-08`)  
+**Datum der Aktualisierung:** 04. Dezember 2026  
+**Genehmigungsstatus (Termine 6–8):** ⏳ **Verlängerungsantrag eingereicht – ausdrückliche Freigabe durch die Kursleitung noch ausstehend** *(keine Selbstgenehmigung; verbindlicher Betrieb ohne Freigabe ausschließlich lokal über Ollama / HAW-ICC)*
+
+### 8.1 Verbindliche Trennung: Kundenprodukt vs. Factory-/Projektmanager-Werkzeug
+
+| Bereich (Termine 6–8) | Verwendeter Provider / Modell | Beleg & Kostenzuordnung |
+| :--- | :--- | :--- |
+| **Kundenprodukt HansePack (`HP-V1`, `HP-V2` / `CR-02`)** | **100 % lokales Ollama** (`qwen3.5:9b`; `agy-planner-35b` + `agy-coder-9b`) | Releases `Q-BASE` (`dfb7604`) & `HP-V2-v1.0` (`9b0ea3e` / `622413e`, `68/68` Tests grün); finale Verifikationsläufe `7734602e`, `e6c4c03e`, `9789622a` alle 100 % lokal. |
+| **Kontrolliertes Factory-Experiment `R-02`** | **100 % lokales Ollama** (`qwen3.5:9b`) | [`evidence/R02-comparison.md`](../evidence/R02-comparison.md) (`F-BASE-T7` `5ea9dada` & `F-NEW-T8` `2e9b7a3b`). |
+| **Multi-Tenant Factory- & Projektmanager-Dashboard** | **Google Gemini (`gemini-3.5-flash-lite`)** + lokales Ollama *(Factory-Werkzeug, kein Kundenprodukt)* | Vollständig getrennt als `FACTORY-DEV` in [`costs/usage.csv`](../costs/usage.csv) und [`docs/Review/Stellungnahme_Dashboard_und_CICD_Team_3.md`](Review/Stellungnahme_Dashboard_und_CICD_Team_3.md) ausgewiesen. |
+
+### 8.2 Begründung der Verlängerung & Nutzen für den Kunden-Projektmanager
+1. **Zweck des Gemini-Einsatzes in Termin 8:** Das Kundenprodukt selbst wurde ohne Cloud-API vollständig lokal gebaut und getestet. Die Gemini-API (`gemini-3.5-flash-lite`) wurde ausschließlich für die schnelle Iteration des **Multi-Tenant-Dashboards** (`src/observability/dashboard.py`, `dashboard_io.py`, `dashboard_template.html`) eingesetzt, das sowohl dem Team als auch dem **Projektmanager des Kunden** Live-Transparenz über Fortschritt, Kosten (`costs/usage.csv`), Lauf-Dokumentation (`documentation_agent`) und schnellen CI/CD-Feedback-Flow liefert.
+2. **Erklärung der Budgetabweichung:** Die in Session 8 ausgewiesene Credit-Abweichung gegenüber dem ursprünglichen Kundenplan (`779,42 Credits`) resultiert maßgeblich aus diesen `FACTORY-DEV`-Dashboard-Läufen und wird strikt getrennt von den produktiven Kundenlieferkosten ausgewiesen.
+3. **Auflagen & Sofort-Regel (Compliance):**
+   - Alle vier Auflagen aus Abschnitt 6 gelten unverändert (volle Abrechnung nach Kurs-Kostenmodell inkl. CI-Credits & menschlicher Zeit, lückenlose JSONL-Traces, Secrets ausschließlich in `.gitignore`-geschützter `.env`, 100 % Austauschbarkeit über `LLM_PROVIDER`).
+   - **Verbindliche Governance-Regel ab sofort:** Solange für Termine 6–8 (und Folge-Termine) keine ausdrückliche schriftliche Freigabe durch die Kursleitung vorliegt, werden **alle** Pipeline- und Dashboard-Läufe ausschließlich über **lokales Ollama** (`agy-planner-35b` + `agy-coder-9b`) bzw. **HAW-ICC** ausgeführt.
+
+### 8.3 Freigabe-Vermerk der Kursleitung (Termine 6–8 – HansePack)
+- [ ] **Verlängerung für Termine 6–8 (nur `FACTORY-DEV` / Dashboard-Werkzeug) genehmigt** unter den Auflagen aus Abschnitt 6
+- [ ] **Nicht genehmigt** – künftig strikt nur lokales Ollama / HAW-ICC auch für interne Factory-Werkzeuge
+- **Datum / Prüfer (Kursleitung):** _ausstehend_
+

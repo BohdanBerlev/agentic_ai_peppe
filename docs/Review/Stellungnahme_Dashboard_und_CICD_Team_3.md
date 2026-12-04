@@ -30,6 +30,11 @@ Um Missverständnisse bei der manuellen oder KI-gestützten Bewertung auszuschli
 
 ---
 
-## 3. Zusammenfassung
+## 3. Zusammenfassung & Verbindliche Governance (Reaktion auf Feedback Termin 8)
 
 Das Dashboard ist kein Selbstzweck und kein Bestandteil des Kundenprodukts, sondern eine bewusst gebaute **Factory-Observability- und CI/CD-Schnittstelle für Projektleitung und Kundenkommunikation**, mit der Kosten, Dokumentation, Qualitätssicherung und agiles Feedback jederzeit transparent und kontrollierbar bleiben.
+
+Auf Basis des Feedbacks zu Termin 8 (`91/100 Punkte`) gelten ab sofort drei verbindliche Regeln:
+1. **Vollständige Kostenbuchung:** Alle Dashboard-/Dokumentations-Traces, fehlende CI-Läufe (`+19` Runs) sowie `2,50 h` (`250,00 Cr.`, `time_source=estimated`) menschlicher Dashboard-Arbeitszeit sind lückenlos in [`costs/usage.csv`](../../costs/usage.csv) nachgebucht.
+2. **Strikter Feature-Freeze fürs Dashboard:** Es werden keine weiteren Dashboard-Funktionen entwickelt, bevor Aufwand, menschliche Nacharbeit und Kosten je akzeptiertem Kunden-Task gemessen wurden.
+3. **Provider-Governance:** Ohne ausdrückliche schriftliche Freigabe der Kursleitung für Termine 6–8 ([`docs/GEMINI_PROVIDER_WAIVER.md`](../GEMINI_PROVIDER_WAIVER.md)) laufen alle Produkt- und Factory-Läufe verbindlich auf **lokalem Ollama** bzw. **HAW-ICC**.
