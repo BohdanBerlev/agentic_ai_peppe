@@ -39,7 +39,8 @@ SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
     'session-05': {'project_id': 'client-01', 'base_ref': 'd140f26', 'allowed_files': ['index.html', 'index_en.html', 'styles.css', 'script.js', 'test_website.py'], 'test_targets': ['test_website.py']},
     'session-06': {'project_id': 'client-02', 'base_ref': '5e7aa52', 'allowed_files': ['quotation.py', 'test_quotation.py'], 'test_targets': ['test_quotation.py']},
     'session-07': {'project_id': 'client-02', 'base_ref': 'dfb7604', 'allowed_files': ['app.py', 'static/index.html', 'test_api_webui.py'], 'test_targets': ['test_api_webui.py', 'test_quotation.py']},
-    'session-08': {'project_id': 'client-02', 'base_ref': 'HEAD', 'allowed_files': ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py', 'HANDOVER_HP_V2.md'], 'test_targets': ['test_quotation.py', 'test_api_webui.py']}
+    'session-08': {'project_id': 'client-02', 'base_ref': 'HEAD', 'allowed_files': ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py', 'HANDOVER_HP_V2.md'], 'test_targets': ['test_quotation.py', 'test_api_webui.py']},
+    'session-09': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'tests/test_hf_v1.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']}
 }
 
 # --- Task Sheet & Evaluation Rubric Parsing ---
@@ -797,6 +798,7 @@ def collect_dashboard_payload() -> dict[str, Any]:
     }
     
     sessions_metadata = [
+        {'session_id': 'session-09', 'label': 'Session 09: HarborFlow HF-V1 Vertical Slice', 'project_id': 'client-03'},
         {'session_id': 'session-08', 'label': 'Session 08: HansePack CR-02 & Final Handover', 'project_id': 'client-02'},
         {'session_id': 'session-07', 'label': 'Session 07: HansePack Web-UI & Fault-Injection', 'project_id': 'client-02'},
         {'session_id': 'session-06', 'label': 'Session 06: HansePack V1 Quotation Engine', 'project_id': 'client-02'},

@@ -563,6 +563,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <button class='nav-btn' data-tab='feedback'>📝 Dozenten-Feedback</button>
     <button class='nav-btn' data-tab='input'>📥 Aufgaben-Input</button>
     <button class='nav-btn' data-tab='output'>🚀 Pipeline-Output</button>
+    <button class='nav-btn' data-tab='humangate'>🛡️ Human Gate</button>
   </div>
   <div class='sidebar-footer'>
     PepeGroup v2.4 · Secure Core
@@ -585,6 +586,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <div id='controls'>
       <select id="clientSelect" class='run-select'>
         <option value='all'>Alle Kunden</option>
+        <option value='client-03'>client-03 · HarborFlow HF-V1</option>
         <option value='client-02'>client-02 · HansePack HP-V2</option>
         <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
       </select>
@@ -726,6 +728,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
           <div style='display:flex; flex-direction:column; gap:6px;'>
             <label style='font-size:12px; color:var(--text-muted);'>Mandant / Projekt</label>
             <select id='fbProjectSelect' class='run-select'>
+              <option value='client-03'>client-03 · HarborFlow HF-V1</option>
               <option value='client-02'>client-02 · HansePack HP-V2</option>
               <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
             </select>
@@ -733,6 +736,7 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
           <div style='display:flex; flex-direction:column; gap:6px;'>
             <label style='font-size:12px; color:var(--text-muted);'>Session</label>
             <select id='fbSessionSelect' class='run-select'>
+              <option value='session-09'>session-09</option>
               <option value='session-08'>session-08</option>
               <option value='session-07'>session-07</option>
               <option value='session-06'>session-06</option>
@@ -913,7 +917,8 @@ function setActiveTab(tabId) {
     'experiment': ['Experiment R-02 & Briefing', 'Controlled comparison table and Documentation Agent briefing viewer'],
     'feedback': ['Dozenten-Feedback & Auto-Korrektur', 'Abnahme-Feedback per Copy & Paste oder .md-Datei einspielen und direkt durch unsere Pipeline & Agents umsetzen'],
     'input': ['Aufgaben-Input (Dozent & Neuer Kunde)', 'Aufgabenblätter, Bewertungsraster, Kundeninfos (.md, .json, .html, .txt) hochladen und direkt durch die Factory-Pipeline starten'],
-    'output': ['Pipeline-Output & Ergebnis-Starter', 'Gebaute Webseiten & Web-Apps anzeigen, per Schaltfläche starten, im Browser öffnen und Tests ausführen']
+    'output': ['Pipeline-Output & Ergebnis-Starter', 'Gebaute Webseiten & Web-Apps anzeigen, per Schaltfläche starten, im Browser öffnen und Tests ausführen'],
+    'humangate': ['Human Gate – Manuelle Freigabe', 'Pipeline-Läufe persönlich prüfen, Vorstufen-Warnungen bewerten, gemessene Review-Zeit erfassen und revisionssicher im Trace freigeben']
   };
   if (titles[tabId]) {
     document.getElementById('viewTitle').innerText = titles[tabId][0];
@@ -921,6 +926,9 @@ function setActiveTab(tabId) {
   }
   if (tabId === 'output' && typeof renderOutputs === 'function') {
     renderOutputs();
+  }
+  if (tabId === 'humangate' && typeof loadHumanGateForSelectedRun === 'function') {
+    loadHumanGateForSelectedRun();
   }
 }
 

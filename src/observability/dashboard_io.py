@@ -51,12 +51,14 @@ class DashboardInputRequest(BaseModel):
 
     @validator('session')
     def validate_session(cls, v):
+        v = (v or '').strip().lower()
         if not re.match(r'^session-\d{2}$', v):
-            raise ValueError('Session must match format session-XX (e.g., session-01)')
+            raise ValueError('Session must match format session-XX (e.g., session-09)')
         return v
 
     @validator('project_id')
     def validate_project_id(cls, v):
+        v = (v or '').strip().lower()
         if not re.match(r'^[a-z0-9][a-z0-9_-]{1,32}$', v):
             raise ValueError('project_id must be lowercase alphanumeric with hyphens/underscores, 2-33 chars')
         return v
@@ -161,13 +163,15 @@ def discover_project_outputs() -> list[dict[str, Any]]:
 def _build_output_record(outputs_list, pid, customer, target_dir, session, task_id, workflow_id, status):
     target_dir = Path(target_dir)
     has_app_py = (target_dir / 'app.py').exists()
+    has_app_main_py = (target_dir / 'app' / 'main.py').exists()
     has_index_html = (target_dir / 'index.html').exists()
 
-    if has_app_py:
+    if has_app_py or has_app_main_py:
         output_type = 'web_app'
-        entry_file = 'app.py'
+        entry_file = 'app.py' if has_app_py else 'app/main.py'
+        uvicorn_target = 'app:app' if has_app_py else 'app.main:app'
         preview_url = None
-        launch_command = f'python -m uvicorn app:app --host 127.0.0.1 --port <auto>'
+        launch_command = f'python -m uvicorn {uvicorn_target} --host 127.0.0.1 --port <auto>'
     elif has_index_html:
         output_type = 'static_website'
         entry_file = 'index.html'
@@ -179,7 +183,7 @@ def _build_output_record(outputs_list, pid, customer, target_dir, session, task_
         preview_url = None
         launch_command = 'CLI / Library'
 
-    has_tests = any(target_dir.glob('test_*.py'))
+    has_tests = any(target_dir.glob('test_*.py')) or any(target_dir.glob('tests/test_*.py'))
 
     files = []
     if target_dir.exists():
@@ -241,17 +245,60 @@ def _execute_input_pipeline(task_id: str, project_id: str, session: str, target_
 
     try:
         from src.agents.backend_agent import my_backend_agent
+        from src.projects import PROJECTS
         from src.workflows.feature_pipeline import EngineeringTask, run_feature_pipeline
 
         target_path = REPO_ROOT / target_dir_rel
         target_path.mkdir(parents=True, exist_ok=True)
 
-        # Detect input files / test targets
-        input_files = [str(f.relative_to(target_path)) for f in target_path.rglob('*') if f.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in f.parts)]
+        # Build prioritized input_files: start with project default_input_files (creating starter stubs if missing)
+        input_files: list[str] = []
+        proj_cfg = PROJECTS.get(project_id)
+        if proj_cfg:
+            for def_in in proj_cfg.default_input_files:
+                stub_path = target_path / def_in
+                if not stub_path.exists():
+                    stub_path.parent.mkdir(parents=True, exist_ok=True)
+                    if def_in.endswith('.py'):
+                        stub_path.write_text('"""Starter module created by Factory Dashboard Input Runner."""\n', encoding='utf-8')
+                    else:
+                        stub_path.write_text('', encoding='utf-8')
+                if def_in not in input_files:
+                    input_files.append(def_in)
+
+        # Include contract / briefing / data dictionary docs if present in target repo
+        for spec_rel in ('docs/API_CONTRACT.md', 'data/DATA_DICTIONARY.md', 'docs/HarborFlow_Kundenbriefing_de.md'):
+            if (target_path / spec_rel).exists() and spec_rel not in input_files:
+                input_files.append(spec_rel)
+
+        # Add existing code/html files from target_path
+        for f in sorted(target_path.rglob('*')):
+            if f.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in f.parts):
+                rel = f.relative_to(target_path).as_posix()
+                if rel.endswith(('.py', '.html', '.css', '.js')) and not f.name.startswith('test_') and rel not in input_files:
+                    input_files.append(rel)
+
         if not input_files:
             input_files = ['index.html']
 
-        description_text = f'Feature pipeline execution for project {project_id} under session {session}.\nSaved Files: {saved_files}\nNotes: {notes}'
+        # Collect only ACTUALLY EXISTING test targets so QA never crashes with "Test target not found"
+        existing_test_targets: list[str] = []
+        if proj_cfg:
+            for def_test in proj_cfg.default_test_targets:
+                if (target_path / def_test).exists() and def_test not in existing_test_targets:
+                    existing_test_targets.append(def_test)
+        for f in sorted(target_path.rglob('test_*.py')):
+            if f.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in f.parts):
+                rel = f.relative_to(target_path).as_posix()
+                if rel not in existing_test_targets:
+                    existing_test_targets.append(rel)
+
+        issue_filename = f'issue_{task_id}.md'
+        description_text = (
+            f'Implement the customer requirements for project {project_id} ({session}) based on {issue_filename} '
+            f'and the uploaded documents ({", ".join(saved_files)}). '
+            f'Additional notes: {notes}'
+        )
 
         task = EngineeringTask(
             task_id=task_id or 'task-01',
@@ -259,15 +306,19 @@ def _execute_input_pipeline(task_id: str, project_id: str, session: str, target_
             project_id=project_id,
             target_dir=target_dir_rel,
             input_files=input_files[:10],
-            test_targets=[f for f in input_files if Path(f).name.startswith('test_') and f.endswith('.py')]
+            test_targets=existing_test_targets,
+            issue_file=issue_filename if (target_path / issue_filename).exists() else None,
         )
 
-        logger.info(f'Starting feature pipeline for job {job_key} in {target_path}')
+        logger.info(
+            f'Starting feature pipeline for job {job_key} in {target_path} '
+            f'(inputs={task.input_files}, tests={existing_test_targets}, run_pytest={bool(existing_test_targets)})'
+        )
         result = run_feature_pipeline(
             task,
             interactive=False,
             full_company_mode=True,
-            run_pytest_in_qa=True,
+            run_pytest_in_qa=bool(existing_test_targets),
             backend_agent_fn=my_backend_agent,
             max_impl_retries=2,
             session_folder=session,
@@ -380,9 +431,22 @@ def api_dashboard_input(req: DashboardInputRequest, background_tasks: Background
     except Exception as e:
         logger.debug(f'Could not register project in PROJECTS registry: {e}')
 
-    # Write issue_<task_id>.md in target_dir
+    # Write issue_<task_id>.md in target_dir including uploaded document contents
     issue_file = target_dir / f'issue_{task_id}.md'
-    issue_content = f"# Task Briefing: {task_id}\n\n**Project:** {req.project_id}\n**Session:** {req.session}\n**Customer:** {req.customer_name}\n\n## Notes\n{req.notes}\n\n## Saved Files\n" + "\n".join(f'- {f}' for f in saved_files)
+    doc_sections = []
+    for doc in req.documents:
+        snippet = (doc.content or '').strip()
+        if len(snippet) > 6000:
+            snippet = snippet[:6000] + '\n\n...[gekuerzt]...'
+        doc_sections.append(f'### Dokument: {doc.filename}\n\n{snippet}')
+    docs_blob = '\n\n---\n\n'.join(doc_sections)
+    issue_content = (
+        f"# Task Briefing: {task_id}\n\n"
+        f"**Project:** {req.project_id}\n**Session:** {req.session}\n**Customer:** {req.customer_name}\n\n"
+        f"## Notes\n{req.notes}\n\n"
+        f"## Saved Files\n" + "\n".join(f'- {f}' for f in saved_files) +
+        (f"\n\n## Hochgeladene Aufgaben- & Kundendokumente\n\n{docs_blob}\n" if docs_blob else "\n")
+    )
     try:
         issue_file.write_text(issue_content, encoding='utf-8')
     except Exception as e:
@@ -482,10 +546,11 @@ def api_dashboard_output_launch(req: DashboardOutputLaunchRequest):
         raise HTTPException(status_code=404, detail=f'Project {pid} directory not found')
 
     has_app_py = (target_dir / 'app.py').exists()
+    has_app_main_py = (target_dir / 'app' / 'main.py').exists()
     has_index_html = (target_dir / 'index.html').exists()
 
     if action == 'launch':
-        if has_index_html and not has_app_py:
+        if has_index_html and not (has_app_py or has_app_main_py):
             return {
                 'status': 'ready',
                 'project_id': pid,
@@ -493,7 +558,7 @@ def api_dashboard_output_launch(req: DashboardOutputLaunchRequest):
                 'preview_url': f'/api/dashboard/preview/{pid}/index.html',
                 'message': 'Static website ready for direct HTML preview.'
             }
-        elif has_app_py:
+        elif has_app_py or has_app_main_py:
             with _APPS_LOCK:
                 if pid in _RUNNING_APPS and _RUNNING_APPS[pid].get('running'):
                     app_info = _RUNNING_APPS[pid]
@@ -507,7 +572,8 @@ def api_dashboard_output_launch(req: DashboardOutputLaunchRequest):
                     }
 
             port = _find_free_port()
-            cmd = [sys.executable, '-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', str(port)]
+            uvicorn_target = 'app:app' if has_app_py else 'app.main:app'
+            cmd = [sys.executable, '-m', 'uvicorn', uvicorn_target, '--host', '127.0.0.1', '--port', str(port)]
             try:
                 proc = subprocess.Popen(
                     cmd,
@@ -583,7 +649,7 @@ def api_dashboard_output_launch(req: DashboardOutputLaunchRequest):
         return {'status': 'stopped', 'project_id': pid, 'message': 'Application terminated successfully.'}
 
     elif action == 'test':
-        has_tests = any(target_dir.glob('test_*.py'))
+        has_tests = any(target_dir.glob('test_*.py')) or any(target_dir.glob('tests/test_*.py'))
         if not has_tests:
             return {
                 'status': 'no_tests',
@@ -620,3 +686,105 @@ def api_dashboard_output_launch(req: DashboardOutputLaunchRequest):
 
     else:
         raise HTTPException(status_code=400, detail=f'Invalid action: {action}. Supported: launch, stop, test.')
+
+
+# 8) Real Human Gate Endpoints (Manual Approval / Rejection directly from Dashboard)
+class DashboardHumanGateRequest(BaseModel):
+    session: str
+    workflow_id: str
+    reviewer_name: str
+    decision: str
+    note: str = ''
+    review_seconds: float = 0.0
+    reviewed_warnings: list[str] = Field(default_factory=list)
+    product_commit: Optional[str] = None
+    test_status: Optional[str] = None
+
+
+def _resolve_trace_path(session: str, workflow_id: str) -> Path:
+    sess = (session or '').strip().lower()
+    wf = (workflow_id or '').strip()
+    if not re.fullmatch(r'session-\d{2}', sess):
+        raise HTTPException(status_code=422, detail='Ungueltiges Session-Format (erwartet session-XX).')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}', wf):
+        raise HTTPException(status_code=422, detail='Ungueltige workflow_id.')
+    trace_path = (REPO_ROOT / 'evidence' / sess / f'{wf}.jsonl').resolve()
+    allowed_root = (REPO_ROOT / 'evidence').resolve()
+    if not trace_path.is_relative_to(allowed_root) or not trace_path.exists():
+        raise HTTPException(status_code=404, detail=f'Trace nicht gefunden: evidence/{sess}/{wf}.jsonl')
+    return trace_path
+
+
+@io_router.get('/api/dashboard/human-gate/{session}/{workflow_id}')
+def api_get_human_gate_info(session: str, workflow_id: str):
+    trace_path = _resolve_trace_path(session, workflow_id)
+    from src.workflows.feature_pipeline import collect_pipeline_warnings
+
+    lines = [json.loads(l) for l in trace_path.read_text(encoding='utf-8').splitlines() if l.strip()]
+    summary = next((l for l in reversed(lines) if l.get('record_type') == 'workflow_summary'), None) or {}
+    existing_approval = next((l for l in reversed(lines) if l.get('record_type') == 'human_approval_event'), None)
+    result_state = summary.get('result_state') or {}
+    warnings = collect_pipeline_warnings(result_state) if result_state else []
+    impl = result_state.get('implementation') or {}
+    qa_sec = result_state.get('qa_security') or {}
+    pytest_exec = qa_sec.get('pytest_execution') or {}
+
+    return {
+        'session': session,
+        'workflow_id': workflow_id,
+        'task_id': summary.get('task_id') or 'unknown',
+        'project_id': summary.get('project_id') or 'unknown',
+        'status': summary.get('status') or 'unknown',
+        'calls': summary.get('calls', 0),
+        'estimated_cost_credits': summary.get('estimated_cost_credits', 0.0),
+        'modified_files': impl.get('modified_files') or [],
+        'pytest_summary': pytest_exec.get('summary') or '',
+        'tests_passed': pytest_exec.get('tests_passed'),
+        'warnings': warnings,
+        'existing_approval': existing_approval,
+    }
+
+
+@io_router.post('/api/dashboard/human-gate')
+def api_post_human_gate_decision(req: DashboardHumanGateRequest):
+    if req.decision not in ('approved', 'changes_requested'):
+        raise HTTPException(status_code=422, detail='Entscheidung muss "approved" oder "changes_requested" sein.')
+    reviewer = (req.reviewer_name or '').strip()
+    if not reviewer:
+        raise HTTPException(status_code=422, detail='Reviewer-Name darf nicht leer sein.')
+
+    trace_path = _resolve_trace_path(req.session, req.workflow_id)
+    from src.workflows.feature_pipeline import record_human_decision
+
+    try:
+        event = record_human_decision(
+            str(trace_path),
+            reviewer_name=reviewer,
+            decision=req.decision,  # type: ignore[arg-type]
+            note=(req.note or '').strip() or f'Manuelle Human-Gate-Entscheidung ({req.decision}) im Dashboard durch {reviewer}.',
+            review_seconds=max(0.1, round(float(req.review_seconds or 0.1), 2)),
+            review_time_source='measured',
+            reviewed_warnings=[w.strip() for w in (req.reviewed_warnings or []) if w.strip()],
+            product_commit=(req.product_commit or '').strip() or None,
+            test_status=(req.test_status or '').strip() or None,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=422, detail=str(ve))
+    except Exception as exc:
+        logger.exception(f'Human gate recording failed: {exc}')
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    try:
+        from src.observability.dashboard import generate_static_dashboard
+        generate_static_dashboard()
+    except Exception:
+        pass
+
+    return {
+        'status': 'recorded',
+        'workflow_id': req.workflow_id,
+        'session': req.session,
+        'decision': req.decision,
+        'reviewed_by': reviewer,
+        'event': event,
+    }

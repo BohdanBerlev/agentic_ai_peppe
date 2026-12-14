@@ -24,6 +24,7 @@
       <div>
         <label for='ioProjectSelect' style='display: block; font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem;'>Kunde / Projekt</label>
         <select id='ioProjectSelect' class='run-select' onchange='toggleNewClientFields()' style='width: 100%; padding: 0.65rem 0.85rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem;'>
+          <option value='client-03'>HarborFlow (client-03)</option>
           <option value='client-02'>HansePack (client-02)</option>
           <option value='client-01'>Nordwerk (client-01)</option>
           <option value='__new__'>➕ Neuer Kunde anlegen</option>
@@ -92,6 +93,56 @@
     <div id='ioOutputsGrid' style='display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;'>
       <div style='grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);'>Lade Outputs...</div>
     </div>
+  </div>
+</div>
+
+<div id='humangate' class='tab-content'>
+  <div class='card' style='display:flex; flex-direction:column; gap:1.25rem;'>
+    <div style='display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;'>
+      <div>
+        <h2 style='font-size:1.25rem; font-weight:600; color:var(--text); margin:0 0 0.25rem 0;'>🛡️ Human Gate – Manuelle Freigabe</h2>
+        <p style='color:var(--text-muted); font-size:0.875rem; margin:0;'>Prüfe den ausgewählten Lauf (oben im Run-Menü), dokumentiere Warnungen & Review-Zeit und gib den Stand manuell frei oder fordere Nachbesserung an.</p>
+      </div>
+      <div style='display:flex; align-items:center; gap:0.75rem;'>
+        <span id='hgTimerBadge' class='pill' style='background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-family:monospace; font-size:0.9rem; padding:0.4rem 0.85rem; border-radius:8px;'>⏱️ 0.0 s</span>
+        <button onclick='resetHumanGateTimer()' class='close-btn' style='width:auto; height:auto; padding:0.45rem 0.85rem; border-radius:8px; font-size:0.8rem; background:rgba(255,255,255,0.06);'>Reset</button>
+        <button onclick='loadHumanGateForSelectedRun()' class='run-select' style='background:rgba(16,185,129,0.15); color:var(--emerald); border:1px solid rgba(16,185,129,0.3); padding:0.45rem 0.85rem; border-radius:8px; font-size:0.8rem; font-weight:600; cursor:pointer;'>🔄 Laden</button>
+      </div>
+    </div>
+
+    <div id='hgRunSummaryBox' style='padding:1rem; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:10px; font-size:0.9rem; color:var(--text-muted);'>
+      Wähle oben einen Lauf aus oder klicke auf „Laden“.
+    </div>
+
+    <div id='hgWarningsBox' style='display:none; padding:1rem; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px;'>
+      <div style='font-weight:600; color:var(--amber); margin-bottom:0.5rem;'>⚠️ Erkannte Vorstufen-/Sicherheits-Warnungen (Pflichtprüfung bei Freigabe):</div>
+      <ul id='hgWarningsList' style='margin:0 0 0.75rem 1.25rem; padding:0; font-size:0.85rem; color:var(--text);'></ul>
+      <label for='hgWarningReason' style='display:block; font-size:0.8rem; color:var(--amber); margin-bottom:0.35rem;'>Begründung / Prüfungsergebnis zu den Warnungen:</label>
+      <textarea id='hgWarningReason' rows='2' placeholder='z.B. Warnung geprüft – lokaler Fixture-Pfad / lokale Demo ohne Login laut Vertrag beabsichtigt, alle Fach-Tests grün.' style='width:100%; padding:0.65rem; background:rgba(7,11,20,0.75); border:1px solid rgba(245,158,11,0.35); border-radius:8px; color:var(--text); font-size:0.85rem;'></textarea>
+    </div>
+
+    <div style='display:grid; grid-template-columns:1fr 1fr; gap:1rem;'>
+      <div>
+        <label for='hgReviewerInput' style='display:block; font-size:0.85rem; color:var(--text-muted); margin-bottom:0.4rem;'>Reviewer-Name (Pflichtfeld)</label>
+        <input type='text' id='hgReviewerInput' value='Lars Boos' style='width:100%; padding:0.65rem 0.85rem; background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:0.9rem;'>
+      </div>
+      <div>
+        <label for='hgCommitInput' style='display:block; font-size:0.85rem; color:var(--text-muted); margin-bottom:0.4rem;'>Produkt-Commit (optional)</label>
+        <input type='text' id='hgCommitInput' placeholder='z.B. 348e036 oder leer lassen' style='width:100%; padding:0.65rem 0.85rem; background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:0.9rem;'>
+      </div>
+    </div>
+
+    <div>
+      <label for='hgNoteTextarea' style='display:block; font-size:0.85rem; color:var(--text-muted); margin-bottom:0.4rem;'>Review-Notiz (Prüfergebnis am Code-Diff & Tests)</label>
+      <textarea id='hgNoteTextarea' rows='3' placeholder='Was wurde konkret geprüft? (z.B. API-Endpunkte, Grenzfälle, Kundentrennung, Tests...)' style='width:100%; padding:0.75rem; background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:0.9rem;'></textarea>
+    </div>
+
+    <div style='display:flex; gap:1rem; flex-wrap:wrap;'>
+      <button onclick="submitHumanGateDecision('approved')" class='run-select' style='background:linear-gradient(135deg, #10b981 0%, #059669 100%); color:white; border:none; padding:0.75rem 1.5rem; border-radius:8px; font-weight:600; cursor:pointer;'>✅ Technisch freigeben (approved)</button>
+      <button onclick="submitHumanGateDecision('changes_requested')" class='run-select' style='background:rgba(245,158,11,0.18); color:var(--amber); border:1px solid rgba(245,158,11,0.4); padding:0.75rem 1.5rem; border-radius:8px; font-weight:600; cursor:pointer;'>⚠️ Nachbesserung anfordern (changes_requested)</button>
+    </div>
+
+    <div id='hgResultBox'></div>
   </div>
 </div>
 
@@ -194,16 +245,19 @@ async function submitInstructorInput() {
   const notes = document.getElementById('ioNotesTextarea') ? document.getElementById('ioNotesTextarea').value : '';
   
   let payload = {
-    session: session,
-    project_id: projectVal,
-    task_id: taskId,
-    notes: notes
+    session: session.trim().toLowerCase(),
+    project_id: projectVal.trim().toLowerCase(),
+    is_new_client: projectVal === '__new__',
+    task_id: taskId.trim(),
+    notes: notes,
+    documents: []
   };
 
   if (projectVal === '__new__') {
-    payload.project_id = document.getElementById('ioNewProjectId') ? document.getElementById('ioNewProjectId').value : 'client-new';
-    payload.customer_name = document.getElementById('ioCustomerName') ? document.getElementById('ioCustomerName').value : '';
-    payload.target_dir = document.getElementById('ioTargetDir') ? document.getElementById('ioTargetDir').value : '';
+    const rawNewId = document.getElementById('ioNewProjectId') ? document.getElementById('ioNewProjectId').value : 'client-new';
+    payload.project_id = (rawNewId || 'client-new').trim().toLowerCase();
+    payload.customer_name = document.getElementById('ioCustomerName') ? document.getElementById('ioCustomerName').value.trim() : '';
+    payload.target_dir = document.getElementById('ioTargetDir') ? document.getElementById('ioTargetDir').value.trim() : '';
   }
 
   const statusBox = document.getElementById('ioInputStatusBox');
@@ -215,24 +269,31 @@ async function submitInstructorInput() {
   }
 
   try {
-    const formData = new FormData();
-    formData.append('payload', JSON.stringify(payload));
     if (window._ioUploadedDocs && window._ioUploadedDocs.length > 0) {
-      window._ioUploadedDocs.forEach(file => {
-        formData.append('files', file);
-      });
+      for (const file of window._ioUploadedDocs) {
+        const text = await file.text();
+        payload.documents.push({
+          filename: file.name,
+          content: text,
+          doc_type: 'auto'
+        });
+      }
     }
 
     const res = await fetch('/api/dashboard/input', {
       method: 'POST',
-      body: formData
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     
-    if (data.job_id) {
+    if (res.ok && data.job_id) {
       pollInputJobStatus(data.job_id);
     } else {
-      throw new Error(data.error || 'Fehler beim Starten des Jobs');
+      const detailMsg = Array.isArray(data.detail)
+        ? data.detail.map(d => (d.loc ? d.loc.join('.') + ': ' : '') + (d.msg || JSON.stringify(d))).join(' | ')
+        : (data.detail || data.error || ('HTTP ' + res.status));
+      throw new Error(detailMsg);
     }
   } catch (err) {
     if (statusBox) {
@@ -252,7 +313,7 @@ function pollInputJobStatus(jobId) {
         if (statusBox) {
           statusBox.innerHTML = '<div style="padding: 1rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; color: var(--emerald); display: flex; justify-content: space-between; align-items: center;">' +
             '<span>✅ Pipeline erfolgreich abgeschlossen!</span>' +
-            '<button onclick="switchTab(\'output\'); refreshOutputs();" class="run-select" style="background: var(--emerald); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer;">Zum Output-Tab ➔</button>' +
+            '<button onclick="setActiveTab(\'output\'); refreshOutputs();" class="run-select" style="background: var(--emerald); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer;">Zum Output-Tab ➔</button>' +
             '</div>';
         }
         refreshOutputs();
@@ -420,7 +481,150 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     refreshOutputs();
   }
+  const runSel = document.getElementById('runSelect');
+  if (runSel) {
+    runSel.addEventListener('change', () => {
+      const hgTab = document.getElementById('humangate');
+      if (hgTab && hgTab.classList.contains('active')) {
+        loadHumanGateForSelectedRun();
+      }
+    });
+  }
 });
+
+window._hgState = { session: null, workflow_id: null, warnings: [], startedAt: null, timerHandle: null, test_status: '' };
+
+function resetHumanGateTimer() {
+  window._hgState.startedAt = Date.now();
+  if (window._hgState.timerHandle) clearInterval(window._hgState.timerHandle);
+  window._hgState.timerHandle = setInterval(() => {
+    const badge = document.getElementById('hgTimerBadge');
+    if (badge && window._hgState.startedAt) {
+      const sec = ((Date.now() - window._hgState.startedAt) / 1000).toFixed(1);
+      badge.textContent = '⏱️ ' + sec + ' s';
+    }
+  }, 200);
+}
+
+async function loadHumanGateForSelectedRun() {
+  const runSelect = document.getElementById('runSelect');
+  const wfId = runSelect ? runSelect.value : '';
+  const runs = (typeof DATA !== 'undefined' && Array.isArray(DATA.runs)) ? DATA.runs : [];
+  const runObj = runs.find(r => r.workflow_id === wfId) || runs[0];
+  const summaryBox = document.getElementById('hgRunSummaryBox');
+  const warnBox = document.getElementById('hgWarningsBox');
+  const warnList = document.getElementById('hgWarningsList');
+  const resultBox = document.getElementById('hgResultBox');
+
+  if (!runObj) {
+    if (summaryBox) summaryBox.textContent = 'Kein Lauf ausgewählt.';
+    return;
+  }
+
+  const sess = runObj.session || 'session-09';
+  const targetWf = runObj.workflow_id;
+  window._hgState.session = sess;
+  window._hgState.workflow_id = targetWf;
+  if (resultBox) resultBox.innerHTML = '';
+  resetHumanGateTimer();
+
+  try {
+    const res = await fetch('/api/dashboard/human-gate/' + encodeURIComponent(sess) + '/' + encodeURIComponent(targetWf));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+
+    window._hgState.warnings = data.warnings || [];
+    window._hgState.test_status = data.pytest_summary || '';
+
+    const existing = data.existing_approval;
+    const existingHtml = existing
+      ? '<div style="margin-top:0.75rem; padding:0.75rem; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:var(--emerald);">' +
+        '<strong>Bereits erfasste Human-Gate-Entscheidung:</strong> ' + window.escapeHtml(existing.decision) +
+        ' durch <strong>' + window.escapeHtml(existing.reviewed_by) + '</strong> (' + window.escapeHtml(String(existing.human_review_seconds || 0)) + ' s, ' + window.escapeHtml(existing.timestamp || '') + ')<br>' +
+        '<span style="font-size:0.82rem; color:var(--text);">' + window.escapeHtml((existing.human_approval && existing.human_approval.note) || '') + '</span></div>'
+      : '<div style="margin-top:0.5rem; color:var(--amber); font-weight:600;">⏳ Status: pending_human_review – Manuelle Entscheidung ausstehend</div>';
+
+    if (summaryBox) {
+      summaryBox.innerHTML =
+        '<div><strong>Session / Task:</strong> ' + window.escapeHtml(data.session) + ' · <code>' + window.escapeHtml(data.task_id) + '</code> · <strong>Workflow:</strong> <code>' + window.escapeHtml(data.workflow_id) + '</code></div>' +
+        '<div style="margin-top:0.35rem;"><strong>Status:</strong> ' + window.escapeHtml(data.status) + ' · <strong>Calls:</strong> ' + window.escapeHtml(String(data.calls)) + ' · <strong>Kosten:</strong> ' + window.escapeHtml(String(data.estimated_cost_credits)) + ' Cr.' +
+        (data.pytest_summary ? ' · <strong>Tests:</strong> ' + window.escapeHtml(data.pytest_summary) : '') + '</div>' +
+        (data.modified_files && data.modified_files.length ? '<div style="margin-top:0.35rem;"><strong>Geänderte Dateien:</strong> ' + data.modified_files.map(f => '<code>' + window.escapeHtml(f) + '</code>').join(', ') + '</div>' : '') +
+        existingHtml;
+    }
+
+    if (warnBox && warnList) {
+      if (window._hgState.warnings.length > 0) {
+        warnBox.style.display = 'block';
+        warnList.innerHTML = window._hgState.warnings.map(w => '<li>' + window.escapeHtml(w) + '</li>').join('');
+      } else {
+        warnBox.style.display = 'none';
+        warnList.innerHTML = '';
+      }
+    }
+  } catch (err) {
+    if (summaryBox) {
+      summaryBox.innerHTML = '<span style="color:#ef4444;">Fehler beim Laden des Traces: ' + window.escapeHtml(err.message) + '</span>';
+    }
+  }
+}
+
+async function submitHumanGateDecision(decision) {
+  const reviewer = (document.getElementById('hgReviewerInput') ? document.getElementById('hgReviewerInput').value : '').trim();
+  const commitSha = (document.getElementById('hgCommitInput') ? document.getElementById('hgCommitInput').value : '').trim();
+  const note = (document.getElementById('hgNoteTextarea') ? document.getElementById('hgNoteTextarea').value : '').trim();
+  const warnReason = (document.getElementById('hgWarningReason') ? document.getElementById('hgWarningReason').value : '').trim();
+  const resultBox = document.getElementById('hgResultBox');
+
+  if (!window._hgState.workflow_id || !window._hgState.session) {
+    if (resultBox) resultBox.innerHTML = '<div style="padding:0.85rem; border-radius:8px; background:rgba(239,68,68,0.12); color:#ef4444;">Bitte zuerst einen Lauf laden.</div>';
+    return;
+  }
+
+  const elapsedSec = window._hgState.startedAt ? Math.max(0.5, Number(((Date.now() - window._hgState.startedAt) / 1000).toFixed(2))) : 1.0;
+  let reviewedWarnings = [];
+  if (decision === 'approved' && window._hgState.warnings.length > 0) {
+    if (!warnReason) {
+      if (resultBox) resultBox.innerHTML = '<div style="padding:0.85rem; border-radius:8px; background:rgba(245,158,11,0.15); color:var(--amber);">Bitte oben eine Begründung zu den erkannten Warnungen eintragen, bevor du freigibst.</div>';
+      return;
+    }
+    reviewedWarnings = window._hgState.warnings.map(w => 'Geprueft durch ' + reviewer + ': ' + warnReason + ' | ' + w);
+  }
+
+  try {
+    const res = await fetch('/api/dashboard/human-gate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session: window._hgState.session,
+        workflow_id: window._hgState.workflow_id,
+        reviewer_name: reviewer,
+        decision: decision,
+        note: note,
+        review_seconds: elapsedSec,
+        reviewed_warnings: reviewedWarnings,
+        product_commit: commitSha || null,
+        test_status: window._hgState.test_status || null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg || JSON.stringify(d)).join(' | ') : (data.detail || ('HTTP ' + res.status));
+      throw new Error(msg);
+    }
+    if (window._hgState.timerHandle) clearInterval(window._hgState.timerHandle);
+    if (resultBox) {
+      resultBox.innerHTML = '<div style="padding:1rem; border-radius:8px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:var(--emerald);">' +
+        '✅ Human-Gate-Entscheidung <strong>' + window.escapeHtml(data.decision) + '</strong> durch <strong>' + window.escapeHtml(data.reviewed_by) + '</strong> (' + elapsedSec + ' s gemessen) revisionssicher im JSONL-Trace gespeichert!' +
+        '</div>';
+    }
+    loadHumanGateForSelectedRun();
+  } catch (err) {
+    if (resultBox) {
+      resultBox.innerHTML = '<div style="padding:0.85rem; border-radius:8px; background:rgba(239,68,68,0.12); color:#ef4444;">Fehler beim Speichern: ' + window.escapeHtml(err.message) + '</div>';
+    }
+  }
+}
 </script>
 <style>
 @keyframes spin {
