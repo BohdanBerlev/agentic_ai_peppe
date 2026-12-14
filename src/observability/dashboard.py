@@ -46,8 +46,8 @@ SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
 # --- Task Sheet & Evaluation Rubric Parsing ---
 
 def _load_task_sheet_mappings(by_session_task: dict[str, list[dict[str, Any]]], runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Dynamically parse task sheets and evaluation rubrics per session ('session-03' through 'session-08')."""
-    sessions = ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08')
+    """Dynamically parse task sheets and evaluation rubrics per session ('session-03' through 'session-09'+)."""
+    sessions = ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09')
     task_sheets_dir_03_05 = REPO_ROOT / 'task sheets' / 'session-03-05'
     task_sheets_dir_06_08 = REPO_ROOT / 'task sheets' / 'session-06-08'
     evidence_dir = REPO_ROOT / 'evidence'
@@ -56,16 +56,19 @@ def _load_task_sheet_mappings(by_session_task: dict[str, list[dict[str, Any]]], 
     
     for session_id in sessions:
         # Determine directory
+        term_num = session_id.split('-')[1]
         if session_id in ('session-03', 'session-04', 'session-05'):
             sheet_dir = task_sheets_dir_03_05
-            term_num = session_id.split('-')[1]
+            aufgaben_filename = f'Aufgabenblatt_Termin_{term_num}_de.md'
+            raster_filename = f'Bewertungsraster_Termin_{term_num}_Factory.md'
+        elif session_id in ('session-06', 'session-07', 'session-08'):
+            sheet_dir = task_sheets_dir_06_08
             aufgaben_filename = f'Aufgabenblatt_Termin_{term_num}_de.md'
             raster_filename = f'Bewertungsraster_Termin_{term_num}_Factory.md'
         else:
-            sheet_dir = task_sheets_dir_06_08
-            term_num = session_id.split('-')[1]
+            sheet_dir = REPO_ROOT / 'task sheets' / session_id
             aufgaben_filename = f'Aufgabenblatt_Termin_{term_num}_de.md'
-            raster_filename = f'Bewertungsraster_Termin_{term_num}_Factory.md'
+            raster_filename = f'Bewertungsraster_Termin_{term_num}_de.md'
             
         task_parts: list[str] = []
         aufgaben_path = sheet_dir / aufgaben_filename
@@ -197,7 +200,12 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
         return []
     briefings_map = _load_run_briefings()
     
-    sessions = ('session-08', 'session-07', 'session-06', 'session-05', 'session-04', 'session-03')
+    # Dynamically discover all evidence/session-XX folders (newest first, e.g. session-09..session-03)
+    discovered = sorted(
+        (d.name for d in evidence_dir.iterdir() if d.is_dir() and re.fullmatch(r'session-\d{2}', d.name)),
+        reverse=True,
+    ) if evidence_dir.exists() else []
+    sessions = tuple(discovered) if discovered else ('session-09', 'session-08', 'session-07', 'session-06', 'session-05', 'session-04', 'session-03')
     runs: list[dict[str, Any]] = []
     
     for session_name in sessions:
@@ -292,9 +300,16 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
                 task_id = wf_sum.get('task_id') or fallback_task_id
                 workflow_id = wf_sum.get('workflow_id', task_id)
                 short_id = workflow_id[:8] if workflow_id else task_id[:8]
-                target_dir = wf_sum.get('target_dir', 'client-02-quotation' if session_name in ('session-06','session-07','session-08') else 'client-01-website')
-                
-                project_id = 'client-01' if session_name in ('session-03', 'session-04', 'session-05') else 'client-02'
+                default_pid = (
+                    'client-01' if session_name in ('session-03', 'session-04', 'session-05')
+                    else ('client-02' if session_name in ('session-06', 'session-07', 'session-08') else 'client-03')
+                )
+                project_id = wf_sum.get('project_id') or default_pid
+                default_td = (
+                    'client-01-website' if project_id == 'client-01'
+                    else ('client-02-quotation' if project_id == 'client-02' else 'client-03-harborflow')
+                )
+                target_dir = wf_sum.get('target_dir') or default_td
                 
                 # Extract unique non-empty model names from steps + wf_sum (ignoring 'unknown', 'ollama', '')
                 models_used: list[str] = []
@@ -422,8 +437,8 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
 def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Read costs/usage.csv; compute session mapping, by_session_task, project split, by_session, by_category, by_actor_type, by_session_actor, grand_total, planned budget, optimization curve, and recent entries with precise model regex extraction."""
     costs_file = REPO_ROOT / 'costs' / 'usage.csv'
-    by_project = {'client-01': {'total': 0.0}, 'client-02': {'total': 0.0}}
-    by_session = {'session-03': 0.0, 'session-04': 0.0, 'session-05': 0.0, 'session-06': 0.0, 'session-07': 0.0, 'session-08': 0.0}
+    by_project = {'client-01': {'total': 0.0}, 'client-02': {'total': 0.0}, 'client-03': {'total': 0.0}}
+    by_session = {'session-03': 0.0, 'session-04': 0.0, 'session-05': 0.0, 'session-06': 0.0, 'session-07': 0.0, 'session-08': 0.0, 'session-09': 0.0}
     by_category = {
         'Kundenlieferung & Review': 0.0,
         'Experiment R-02': 0.0,
@@ -437,7 +452,8 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
         'session-05': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
         'session-06': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
         'session-07': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-08': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0}
+        'session-08': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
+        'session-09': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0}
     }
     grand_total_t6_t8 = 0.0
     recent_entries = []
@@ -449,7 +465,8 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
         'session-05': {},
         'session-06': {},
         'session-07': {},
-        'session-08': {}
+        'session-08': {},
+        'session-09': {}
     }
     
     if costs_file.exists():
@@ -485,6 +502,9 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
                     elif '2026-11-19' <= dt <= '2026-11-25':
                         session_id = 'session-07'
                         pid = 'client-02'
+                    elif '2026-12-07' <= dt or 'HF-' in (row.get('task_id') or '').upper() or 'client-03' in (row.get('notes') or '').lower() or 'harborflow' in (row.get('notes') or '').lower():
+                        session_id = 'session-09'
+                        pid = 'client-03'
                     else:
                         session_id = 'session-08'
                         pid = 'client-02'
@@ -598,9 +618,10 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
     return {
         'by_project': {
             'client-01': {'total': round(by_project['client-01']['total'], 2)},
-            'client-02': {'total': round(by_project['client-02']['total'], 2)}
+            'client-02': {'total': round(by_project['client-02']['total'], 2)},
+            'client-03': {'total': round(by_project['client-03']['total'], 2)}
         },
-        'by_session': {k: round(v, 2) for k, v in by_session.items() if k in ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08')},
+        'by_session': {k: round(v, 2) for k, v in by_session.items() if k in ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09')},
         'by_category': {k: round(v, 2) for k, v in by_category.items()},
         'by_actor_type': {k: round(v, 2) for k, v in by_actor_type.items()},
         'by_session_actor': {
