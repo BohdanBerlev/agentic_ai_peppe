@@ -2,6 +2,8 @@
 
 Produkt `Vanitas50/client-03-harborflow` @ `bb0ec51` (Tag `HF-V1-v0.1`) · Factory `BohdanBerlev/agentic_ai_peppe` · alles lokal, ohne LLM.
 
+Windows/PowerShell: siehe [`DEMO_TERMIN_09_WINDOWS.md`](DEMO_TERMIN_09_WINDOWS.md).
+
 ## 0. Vorbereitung
 
 ```bash
