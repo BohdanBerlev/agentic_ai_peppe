@@ -1,7 +1,7 @@
 # Evidence Session 9 – Dritter Kunde HarborFlow (`HF-V1`), Vertical Slice & Projektwechsel-Messung
 
 **Team:** PepeGroup (Team 3: David Pisarkiewicz, Maxim Bers, Lars Boos, Mehrose Farooq)  
-**Datum / Freeze-Zeit:** 2026-12-14 · `12:10 CET`  
+**Datum / Freeze-Zeit:** 2026-12-14 · `13:40 CET`  
 **Kunde:** HarborFlow (fiktiv) · **Projekt-ID:** `client-03`  
 **Session:** `session-09` · **Gelieferte Regelversion:** **`HF-V1`**  
 **Provider / Modelle:** **100 % lokales Ollama** (`agy-planner-35b` als Planner + `agy-coder-9b` als Worker/Reviewer; **0 Cloud-/Gemini-Calls** in Termin 9).
@@ -15,7 +15,7 @@
 | **Produkt 01 (Nordwerk)** | `DavidPisark/Nordwerk-Industrie-Service-Website` (`main`) | `d140f26` | **`d140f26`** (`T6-NORDWERK-FROZEN`) | ✅ Unverändert & separat ausführbar |
 | **Produkt 02 (HansePack)** | `Vanitas50/client-02-quotation` (`main`) | `622413e` | **`622413e`** (`HP-V2-v1.0`) | ✅ Unverändert (`68 passed`) |
 | **Produkt 03 (HarborFlow `HF-V1`)** | `Vanitas50/client-03-harborflow` (`main`) | `348e036` *(unveränderte Daten & Contract)* | **`bb0ec51`** (Tag: **`HF-V1-v0.1`**; Code `f6ae55b`/`0d96c96`) | ✅ `8 passed` + `2/2` Black-Box-Smoke (echter GitHub-Fresh-Clone ohne Factory verifiziert) |
-| **Factory (zentral, kein Fork)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `5398c15` | `91ef668` + finaler Session-9-Freeze-Commit | ✅ `client-03` nur per Config in `src/projects.py`; Worktree sauber (`yes`) |
+| **Factory (zentral, kein Fork)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `5398c15` | `ed9af21` + finaler Session-9-Freeze-Commit | ✅ `client-03` nur per Config in `src/projects.py`; Worktree sauber (`yes`) |
 
 - **Abgedeckte Abnahmekriterien Termin 9:** `HF-AC01` bis `HF-AC06` (Vertical Slice `HF-V1`; `HF-AC07`–`HF-AC09` folgen planmäßig in Termin 10; keine Vorwegnahme von `HF-V2`/T11 oder Partner-Endpunkt/T12).
 - **Unveränderte Kunden-Originaldaten (`B6`):** Alle 6 Dateien unter `client-03-harborflow/data/` (`harborflow_orders.csv`, `carrier_events.jsonl`, `invalid_events.jsonl`, `customers.json`, `public_expected_HF_V1.json`, `DATA_DICTIONARY.md`) sind per `.gitattributes` (`data/* -text`) plattformübergreifend bitgenau geschützt und durch `test_fixture_sha256_integrity` gegen `data/SHA256SUMS.json` (`6/6` Hashes grün) geprüft.
@@ -42,14 +42,14 @@ Alle produktiven Läufe erfolgten **100 % lokal auf Ollama** (`agy-planner-35b` 
 
 | Task-ID | Workflow-ID / Trace | Ziel | Calls / Dauer / Kosten | Ergebnis |
 | :--- | :--- | :--- | ---: | :--- |
-| `HF-T9-TESTS` | [`f5271019`](session-09/f5271019-e9eb-4cae-bfb1-e8950efa23cb.jsonl) | Unabhängige Vertragstests `tests/test_hf_v1.py` | `9` Calls · `13,67 Cr.` | ✅ `7` Testfunktionen gegen `public_expected_HF_V1.json` & `SHA256SUMS.json` |
-| `HF-T9-SERVICE` | [`08acce3b`](session-09/08acce3b-fadf-424e-a9d6-fb371db36d1c.jsonl) | Fachkern `app/service.py` (`HarborFlowStore`, `440` Zeilen) | `9` Calls · `12,33 Cr.` | ✅ Vollständiger `HF-V1`-Kern erstellt |
-| `HF-T9-API` | [`ea92d528`](session-09/ea92d528-9008-461b-a28e-ffb41a3b08b7.jsonl) | FastAPI-Vertrag `app/main.py` (`run_pytest_in_qa=True`) | `10` Calls · `12,88 Cr.` | ✅ `4/7` Tests sofort grün, QA-Gate meldete 2 konkrete Restfehler |
-| `HF-T9-POLISH` | [`4bca04c8`](session-09/4bca04c8-69e1-42cb-a9ba-14c89c10a7d8.jsonl) | Fehlerbehebung in `app/service.py` (`Z`-Format, `import_events`) | `10` Calls · `16,20 Cr.` | ⚠️ UTC-`Z`-Format behoben; QA-Gate blockierte Freigabe wegen 2 Restfehlern (`A4`) |
-| *Vorläufe Dashboard-Input* | `110f964d`, `3e827597`, `b2be2dbe`, `7b65de20` | Dashboard-Input-Diagnose (`Test target not found` & Token-Limit `3072`) | `24` Calls · `36,24 Cr.` | ⛔ Ehrlich dokumentierte Fehl-/Diagnoseläufe vor Split in `service.py`/`main.py` |
+| `HF-T9-TESTS` | [`f5271019`](session-09/f5271019-e9eb-4cae-bfb1-e8950efa23cb.jsonl) | Unabhängige Vertragstests `tests/test_hf_v1.py` | `11` Calls (`9` Kern + `2` Cost/Doc) · `446,26 s` · **`16,41 Cr.`** | ✅ `7` Testfunktionen gegen `public_expected_HF_V1.json` & `SHA256SUMS.json` (`quality_gate_blocked=True`, da `app/main.py` noch fehlte) |
+| `HF-T9-SERVICE` | [`08acce3b`](session-09/08acce3b-fadf-424e-a9d6-fb371db36d1c.jsonl) | Fachkern `app/service.py` (`HarborFlowStore`, `440` Zeilen) | `11` Calls (`9` Kern + `2` Cost/Doc) · `319,68 s` · **`15,09 Cr.`** | ✅ Vollständiger `HF-V1`-Kern erstellt (`quality_gate_blocked=True`, da `app/main.py` im nächsten Schritt folgte) |
+| `HF-T9-API` | [`ea92d528`](session-09/ea92d528-9008-461b-a28e-ffb41a3b08b7.jsonl) | FastAPI-Vertrag & Service-Integration (`run_pytest_in_qa=True`) | `12` Calls (`10` Kern + `2` Cost/Doc) · `257,76 s` · **`15,60 Cr.`** | ⚠️ `4 passed, 3 failed` im QA-Lauf; Gate blockierte Freigabe technisch (`quality_gate_blocked=True`, `A4`-Nachweis) |
+| `HF-T9-POLISH` | [`4bca04c8`](session-09/4bca04c8-69e1-42cb-a9ba-14c89c10a7d8.jsonl) | Fehlerbehebung in `app/service.py` (`Z`-Format, `import_events`) | `12` Calls (`10` Kern + `2` Cost/Doc) · `574,41 s` · **`19,06 Cr.`** | ⚠️ `4 passed, 3 failed`, QA `unparseable` → `escalate_to_human_review`, Gate blockierte Freigabe technisch (`A4`) |
+| *Vorläufe Dashboard-Input* | `110f964d`, `3e827597`, `b2be2dbe`, `7b65de20` | Dashboard-Input-Diagnose (`Test target not found` & Token-Limit `3072`) | `32` Calls · `1.354,65 s` · **`48,84 Cr.`** | ⛔ Ehrlich dokumentierte Fehl-/Diagnoseläufe vor Split in `service.py`/`main.py` |
 
-- **Dokumentierte menschliche Intervention, Review & Kundenstatus (`A2`, `D1`):**  
-  - **Prüfer & Zeitstempel:** `Lars Boos` am `2026-12-14T12:18:00+01:00` (`Europe/Berlin`), erfasst als `human_approval_event` im Trace `ea92d528` am finalen Produkt-Commit **`bb0ec51`** (Tag **`HF-V1-v0.1`**).  
+- **Dokumentierte menschliche Intervention, Review & Kundenstatus (`A2`, `A4`, `D1`):**  
+  - **Prüfer & Zeitstempel:** `Lars Boos` am `2026-12-14T12:19:05+01:00` (`Europe/Berlin`, `120 s` live gemessen, `review_time_source="measured"`) im Trace `ea92d528` – das technische Gate blockierte die Freigabe am roten Trace bewusst (`decision: "changes_requested"`, `quality_gate_blocked: true`, `A4`-Nachweis) und dokumentierte die geprüften Warnungen sowie die anschließende Verifikation am Release-Commit **`bb0ec51`** (Tag **`HF-V1-v0.1`**); ergänzende Cross-Platform-Verifikation auf macOS (Apple Silicon) durch `David Pisarkiewicz` am `2026-12-14` (`8/8` pytest + `2/2` Black-Box-Smoke grün).  
   - **Geprüfte Artefakte:** Agentischer Produkt-Diff (`app/service.py`, `app/main.py`, `app/importer.py`, `tests/test_hf_v1.py`, `README.md`), `8/8` Vertrags- & SHA-256-Tests im frischen GitHub-Clone, Live-`uvicorn`-Lauf mit `python -m app.importer` und `2/2` offiziellen Black-Box-Smoketests (`test_smoke_public.py`).  
   - **Manuelle Nacharbeit nach QA-Gate-Diagnose:** Gezielter Fix in `app/service.py` (`ValueError`-Catch in `import_events`, `(customer_id, event_id)`-Uniqueness nach Regel 2, `latest_event.get('eta') or planned_delivery_at` nach Regel 5), Ergänzung des produktseitigen CSV/JSONL-Importers (`app/importer.py`), `.gitattributes` (`data/* -text`) gegen Windows-CRLF-Konvertierung sowie echter 6-Dateien-Check in `test_fixture_sha256_integrity`.  
   - **Technische Team-Entscheidung:** `released` *(Vertical Slice `HF-V1-v0.1` @ `bb0ec51`)*.  
@@ -66,11 +66,11 @@ Vollständige Einzelbuchungen: **[`costs/usage.csv`](../costs/usage.csv)** · Bu
 
 | Kategorie | Menge / Detail | Credits | Quelle / Hinweis |
 | :--- | :--- | ---: | :--- |
-| **Produktive Ollama-Pipeline-Läufe (`client-03`)** | 4 Läufe (`f5271019`, `08acce3b`, `ea92d528`, `4bca04c8`, `38` Calls) | **`55,08 Cr.`** | Automatisch über `cost_ledger.py` aus JSONL-Traces |
-| **Dashboard-Input-Diagnoseläufe (`client-03`)** | 4 Vorläufe (`110f964d`, `3e827597`, `b2be2dbe`, `7b65de20`) | **`36,24 Cr.`** | Automatisch verbucht (Fehlversuche ehrlich gezählt) |
-| **Menschliche Arbeit (Projektwechsel, Klärung, ADR, Review)** | `1,50 h` (`Lars Boos`) | **`150,00 Cr.`** | `time_source=estimated` (transparent ausgewiesen) |
-| **GitHub-Actions-CI** | `3` Runs (`1 Cr./Run`) | **`3,00 Cr.`** | Nachbuchung für T9-Pushes |
-| **SUMME TERMIN 9** | | **`244,32 Cr.`** | **Im Plan (`260,00 Cr.` für Session 09 → −15,68 Cr. / −6,0 %)** |
+| **Produktive Ollama-Pipeline-Läufe (`client-03`)** | 4 Läufe (`f5271019`, `08acce3b`, `ea92d528`, `4bca04c8`; `46` Calls inkl. Post-Pipeline Cost-/Doc-Agent) | **`66,16 Cr.`** | Exakt aus `costs/usage.csv` (`cost_ledger.py` ohne Summenzeile) |
+| **Dashboard-Input-Diagnoseläufe (`client-03`)** | 4 Vorläufe (`110f964d`, `3e827597`, `b2be2dbe`, `7b65de20`; `32` Calls inkl. Cost-/Doc-Agent) | **`48,84 Cr.`** | Automatisch verbucht (Fehlversuche ehrlich gezählt) |
+| **Menschliche Arbeit (Projektwechsel, Klärung, ADR, Review & macOS-Audit)** | `1,50 h` (`Lars Boos`, inkl. `120 s` `measured` Gate-Review) + `0,25 h` (`David Pisarkiewicz`) | **`175,00 Cr.`** | `time_source=estimated`; evtl. nicht gestoppte Kleinstzeiten weiterer Mitglieder: `unknown` |
+| **GitHub-Actions-CI** | `15` abgeschlossene Runs am `2026-12-14` (`49250819678`–`49278087355`, einzeln mit Run-ID gebucht, `1 Cr./Run`) | **`15,00 Cr.`** | Gegen GitHub Actions API abgeglichen; +1 CI-Run entsteht beim abschließenden Freeze-Push |
+| **BEKANNTE TEILSUMME TERMIN 9** | | **`305,01 Cr.`** | **Plan `260,00 Cr.` → Abweichung `+45,01 Cr.` (`+17,3 %`)** *(Ursache: `48,84 Cr.` Diagnose-Vorläufe + `15` Einzel-Pushes; ohne die 4 Diagnose-Vorläufe: `256,16 Cr.`, im Plan)* |
 
 ### 4.2 Wiederverwendete Fähigkeiten vs. HarborFlow-spezifische Anpassung (`C3`)
 - **Direkt wiederverwendet (0 Zeilen Factory-Fork):** Komplette 8-Rollen-LangGraph-Pipeline (`feature_pipeline.py`), Multi-File-Backend-Agent (`backend_agent.py`), Early-Exit-Pytest-Gate, Isolations-Guard (`src/projects.py`), automatische Kostenbuchung (`cost_ledger.py`), JSONL-Tracing & `documentation_agent`.
@@ -78,13 +78,13 @@ Vollständige Einzelbuchungen: **[`costs/usage.csv`](../costs/usage.csv)** · Bu
 
 ### 4.3 Selbst gewähltes Budget T9–T12 & Risikoanalyse (`C4`, keine Euro-Behauptung)
 - **Budgetplan T9–T12 (`920,00 Credits` gesamt, hinterlegt in [`costs/budget.yaml`](../costs/budget.yaml)):**
-  - **Session 09 (Onboarding + Vertical Slice `HF-V1`):** `260,00 Cr.` *(Ist: `244,32 Cr.` ✅)*
+  - **Session 09 (Onboarding + Vertical Slice `HF-V1`):** `260,00 Cr.` *(Ist bekannt: `305,01 Cr.` inkl. `48,84 Cr.` Diagnose-Vorläufe und `15` CI-Runs; ohne Diagnose-Vorläufe `256,16 Cr.`)*
   - **Session 10 (Persistenz + Browser-UI + vollständige Negativfälle):** `240,00 Cr.`
   - **Session 11 (`CR-03` / `HF-V2` Regeländerung + kontrolliertes Factory-Experiment):** `220,00 Cr.`
   - **Session 12 (Live-Challenge Partner-Endpunkt + Abschlussübergabe):** `200,00 Cr.`
 - **Hauptengpässe & Risiken:**
   1. **Output-Token-Limit lokaler 9B-Modelle:** Monolithische >300-Zeilen-Dateien führen bei `agy-coder-9b` zu JSON-Abbrüchen (`Unterminated string`); Gegenmaßnahme: strikte Modularisierung (`service.py` vs. `main.py`, max. ~200 Zeilen/Task) und `LLM_MAX_OUTPUT_TOKENS=8192`.
-  2. **Repo-Push-Rechte (`Vanitas50/client-03-harborflow`):** Collaborator-Einladung für `Lbo114` muss einmalig durch `Vanitas50` bestätigt werden (lokaler Commit `f6ae55b` & Tag `HF-V1-v0.1` liegen bereit).
+  2. **Repo-Push-Rechte & Plattform-Zeilenenden (`Vanitas50/client-03-harborflow`):** In Termin 9 verzögerten fehlende Collaborator-Rechte (`Lbo114`) den ersten Push und Windows-CRLF-Normalisierung verursachte zunächst einen SHA-256-Fehler auf macOS/Linux; beides wurde gelöst (`bb0ec51`, Tag `HF-V1-v0.1`, `.gitattributes` `data/* -text`). Lehre für künftige Kunden: Collaborator-Rechte und `.gitattributes` direkt beim Repo-Setup setzen.
   3. **Budgetdisziplin:** Strikter Feature-Freeze für interne Werkzeuge (Dashboard), damit alle Credits in akzeptierte Kunden-Tasks fließen.
 
 ---
