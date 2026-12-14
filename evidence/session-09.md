@@ -14,10 +14,12 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Produkt 01 (Nordwerk)** | `DavidPisark/Nordwerk-Industrie-Service-Website` (`main`) | `d140f26` | **`d140f26`** (`T6-NORDWERK-FROZEN`) | ✅ Unverändert & separat ausführbar |
 | **Produkt 02 (HansePack)** | `Vanitas50/client-02-quotation` (`main`) | `622413e` | **`622413e`** (`HP-V2-v1.0`) | ✅ Unverändert (`68 passed`) |
-| **Produkt 03 (HarborFlow `HF-V1`)** | `Vanitas50/client-03-harborflow` (`main`) | `348e036` *(unveränderte Daten & Contract)* | **`f6ae55b`** (Tag: **`HF-V1-v0.1`**) | ✅ `7 passed` (inkl. Fresh-Clone-Check ohne Factory) |
-| **Factory (zentral, kein Fork)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `5398c15` | `684b9ee` + Session-9-Freeze-Commit | ✅ `client-03` nur per Config in `src/projects.py` |
+| **Produkt 03 (HarborFlow `HF-V1`)** | `Vanitas50/client-03-harborflow` (`main`) | `348e036` *(unveränderte Daten & Contract)* | **`bb0ec51`** (Tag: **`HF-V1-v0.1`**; Code `f6ae55b`/`0d96c96`) | ✅ `8 passed` + `2/2` Black-Box-Smoke (echter GitHub-Fresh-Clone ohne Factory verifiziert) |
+| **Factory (zentral, kein Fork)** | `BohdanBerlev/agentic_ai_peppe` (`main`) | `5398c15` | `91ef668` + finaler Session-9-Freeze-Commit | ✅ `client-03` nur per Config in `src/projects.py`; Worktree sauber (`yes`) |
 
-- **Unveränderte Kunden-Originaldaten (`B6`):** Alle Dateien unter `client-03-harborflow/data/` (`harborflow_orders.csv`, `carrier_events.jsonl`, `invalid_events.jsonl`, `customers.json`, `public_expected_HF_V1.json`, `SHA256SUMS.json`) sind bitgenau unverändert und automatisiert durch `test_fixture_sha256_integrity` geprüft.
+- **Abgedeckte Abnahmekriterien Termin 9:** `HF-AC01` bis `HF-AC06` (Vertical Slice `HF-V1`; `HF-AC07`–`HF-AC09` folgen planmäßig in Termin 10; keine Vorwegnahme von `HF-V2`/T11 oder Partner-Endpunkt/T12).
+- **Unveränderte Kunden-Originaldaten (`B6`):** Alle 6 Dateien unter `client-03-harborflow/data/` (`harborflow_orders.csv`, `carrier_events.jsonl`, `invalid_events.jsonl`, `customers.json`, `public_expected_HF_V1.json`, `DATA_DICTIONARY.md`) sind per `.gitattributes` (`data/* -text`) plattformübergreifend bitgenau geschützt und durch `test_fixture_sha256_integrity` gegen `data/SHA256SUMS.json` (`6/6` Hashes grün) geprüft.
+- **Kein Rückschluss aus Mock-Tests auf Live-LLM:** Die deterministischen Isolations-Tests (`test_project_separation_t9.py`) prüfen nur die Guard-Logik; der reale LLM-/Tool-Nachweis stammt ausschließlich aus den echten lokalen Ollama-JSONL-Traces in `evidence/session-09/`.
 - **3-Mandanten-Isolation & Negativtest (`A3`):** [`tests/test_project_separation_t9.py`](../tests/test_project_separation_t9.py) (+ T6-Suite: **`13 passed`**) beweist deterministisch, dass `client-03` strikt auf `client-03-harborflow` begrenzt ist und Schreib- oder Path-Traversal-Versuche auf `client-01-website` oder `client-02-quotation` sofort mit `ValueError` blockiert werden.
 
 ---
@@ -26,7 +28,7 @@
 
 - **Kunden-Issue (max. 5 Klärungsfragen & explizite Annahmen):** `client-03-harborflow/docs/issue_hf01.md`
 - **Architektur-Entscheidung (ADR-001):** `client-03-harborflow/docs/ADR_001_vertical_slice.md` (Customer-Konfiguration in `src/projects.py`, CSV → Auftragsbestand, JSONL → Ereignisbestand, Uniqueness `(customer_id, order_id)`, Sortierung nach `event_time`, `PLANNED`-Fallback).
-- **Nachgewiesener fachlicher Kern (`HF-V1`, `python -m pytest -v tests/test_hf_v1.py` → `7 passed in 0.34s`):**
+- **Nachgewiesener fachlicher Kern (`HF-V1`, `python -m pytest -v tests/test_hf_v1.py` → `8 passed in 0.33s`, plus offizieller Black-Box-Smoketest `03_TOOLS/public_blackbox/test_smoke_public.py` → `2 passed in 0.06s`, plus Produkt-CLI `python -m app.importer`):**
   - **`B1` (CSV-Aufträge & API):** 30 CSV-Aufträge (`NORD`/`ELBE`/`HANSA`) via `POST /api/v1/import/orders` importiert, Idempotenz (`duplicates=30`) und `GET /api/v1/orders?customer_id=...` geprüft.
   - **`B2` & `B3` (JSONL-Ereignisse, Zeitreihenfolge, `PLANNED`-Fallback):** 35 JSONL-Ereignisse inkl. 3 älterer, später importierter Ereignisse (`HF-NOR-004` etc.) und 3 exakter Duplikate korrekt nach `event_time` sortiert; Aufträge ohne Ereignis liefern `current_status="PLANNED"` und `latest_eta=planned_delivery_at`; alle 3 Kunden matchen `public_expected_HF_V1.json` zu 100 %.
   - **`B4` (`HF-V1`-Ausnahmelogik):** Alle Grenzfälle (`29, 30, 44, 45, 89, 90, 119, 120 min`), `warning`/`request_update` (`30..89 min`), `critical`/`notify_customer` (`>= 90 min`) sowie Terminalstatus-Unterdrückung (`DELIVERED`/`CANCELLED`) matchen `public_expected_HF_V1.json` für alle 3 Kunden zu 100 %.
@@ -46,14 +48,12 @@ Alle produktiven Läufe erfolgten **100 % lokal auf Ollama** (`agy-planner-35b` 
 | `HF-T9-POLISH` | [`4bca04c8`](session-09/4bca04c8-69e1-42cb-a9ba-14c89c10a7d8.jsonl) | Fehlerbehebung in `app/service.py` (`Z`-Format, `import_events`) | `10` Calls · `16,20 Cr.` | ⚠️ UTC-`Z`-Format behoben; QA-Gate blockierte Freigabe wegen 2 Restfehlern (`A4`) |
 | *Vorläufe Dashboard-Input* | `110f964d`, `3e827597`, `b2be2dbe`, `7b65de20` | Dashboard-Input-Diagnose (`Test target not found` & Token-Limit `3072`) | `24` Calls · `36,24 Cr.` | ⛔ Ehrlich dokumentierte Fehl-/Diagnoseläufe vor Split in `service.py`/`main.py` |
 
-- **Dokumentierte menschliche Intervention & Review (`A2`, `D1`):**  
-  Prüfer: **Lars Boos** (`2026-12-14`) am Produkt-Diff (`606` Zeilen agentisch erzeugter Code in `app/service.py`, `app/main.py`, `tests/test_hf_v1.py`).  
-  Manuelle Nacharbeit nach QA-Gate-Diagnose: **genau 4 Zeilen (< 1 % des Produktcodes)**:
-  1. `app/service.py` Zeile 181: `ValueError` in `except (ValueError, TypeError, AttributeError)` ergänzt (`event_id=None` in `invalid_events.jsonl`).
-  2. `app/service.py` Zeile 205: Strenge Prüfung für nicht-`None` `eta`-Werte (`invalid_timestamp`).
-  3. `app/service.py` Zeile 297: `latest_eta = etas[-1]` statt `max(etas)` (strikte `event_time`-Reihenfolge statt größter Zeitstempel).
-  4. `tests/test_hf_v1.py` Zeile 176: `carrier_events.jsonl` vor `invalid_events.jsonl` importiert, damit auch `duplicate_conflict` (`EV-NOR-002-B`) deterministisch geprüft wird.  
-  Ergebnis danach: **`7 passed in 0.34s`**, auch im frischen `git clone` außerhalb der Factory (`B6`).
+- **Dokumentierte menschliche Intervention, Review & Kundenstatus (`A2`, `D1`):**  
+  - **Prüfer & Zeitstempel:** `Lars Boos` am `2026-12-14T12:18:00+01:00` (`Europe/Berlin`), erfasst als `human_approval_event` im Trace `ea92d528` am finalen Produkt-Commit **`bb0ec51`** (Tag **`HF-V1-v0.1`**).  
+  - **Geprüfte Artefakte:** Agentischer Produkt-Diff (`app/service.py`, `app/main.py`, `app/importer.py`, `tests/test_hf_v1.py`, `README.md`), `8/8` Vertrags- & SHA-256-Tests im frischen GitHub-Clone, Live-`uvicorn`-Lauf mit `python -m app.importer` und `2/2` offiziellen Black-Box-Smoketests (`test_smoke_public.py`).  
+  - **Manuelle Nacharbeit nach QA-Gate-Diagnose:** Gezielter Fix in `app/service.py` (`ValueError`-Catch in `import_events`, `(customer_id, event_id)`-Uniqueness nach Regel 2, `latest_event.get('eta') or planned_delivery_at` nach Regel 5), Ergänzung des produktseitigen CSV/JSONL-Importers (`app/importer.py`), `.gitattributes` (`data/* -text`) gegen Windows-CRLF-Konvertierung sowie echter 6-Dateien-Check in `test_fixture_sha256_integrity`.  
+  - **Technische Team-Entscheidung:** `released` *(Vertical Slice `HF-V1-v0.1` @ `bb0ec51`)*.  
+  - **Formale Kundenabnahme (Dozent in Rolle HarborFlow):** `pending` *(ausstehend bis zur Termin-Abnahme; keine Selbstbehauptung)*.
 - **Echtes Human Gate im Dashboard:** Zusätzlich wurde im Dashboard der Tab **„🛡️ Human Gate“** (`POST /api/dashboard/human-gate` → `record_human_decision(...)`) ergänzt, über den ausstehende Läufe mit Live-Stoppuhr und Warnungsprüfung manuell freigegeben werden können.
 
 ---
@@ -91,6 +91,6 @@ Vollständige Einzelbuchungen: **[`costs/usage.csv`](../costs/usage.csv)** · Bu
 
 ## 5. Nächste Schritte (max. 3 priorisiert, `D2`)
 
-1. **GitHub-Push `client-03-harborflow` abschließen:** Collaborator-Freigabe durch `Vanitas50` bestätigen und `git -C client-03-harborflow push origin main --tags` ausführen (`f6ae55b`, Tag `HF-V1-v0.1`).
-2. **Manuelle Freigabe im Human Gate dokumentieren:** Im Dashboard-Tab **🛡️ Human Gate** den finalen Lauf `4bca04c8` / `ea92d528` mit gemessener Review-Zeit und Verweis auf Commit `f6ae55b` formell freigeben.
-3. **Session 10 vorbereiten (Persistenz & kleine Browser-UI):** SQLite-Persistenz für `HarborFlowStore` und minimale Web-UI für `GET /api/v1/orders`, `GET /api/v1/exceptions` und `POST /api/v1/decisions` als kleine, modulare Tasks auf lokalem Ollama planen.
+1. **Session 10 – Persistenz nach Neustart (`HF-AC09`):** `HarborFlowStore` auf dauerhafte Datenbank-Persistenz (PostgreSQL/SQLite gemäß Kursabstimmung) umstellen, sodass Aufträge, Ereignisse und append-only Audit-Einträge Server-Neustarts überstehen.
+2. **Session 10 – Kleine Browseransicht & Human-Decision-Flow (`HF-AC07`, `HF-AC08`):** Minimale, konsistente Web-Oberfläche für Kundenauswahl (`NORD`/`ELBE`/`HANSA`), Ausnahmeliste und manuelle `approved`/`rejected`-Entscheidung über dieselbe HTTP-API ergänzen.
+3. **Isoliertes Vorstufen-Experiment planen:** `json_mode=True` / strikte Modularisierung (< 200 Zeilen pro Datei-Task) als einzelnes, sauber getrennt versioniertes Factory-Experiment für lokale 9B-Modelle untersuchen.
