@@ -1,6 +1,10 @@
-# Plan aus Termin 6 (evidence/session-06.md, Abschnitt 5.3). Credits, keine Euro.
-project: client-02
+# Plan aus Termin 6 (evidence/session-06.md, Abschnitt 5.3) & Termin 9 (evidence/session-09.md, Abschnitt 4). Credits, keine Euro.
+project: client-03
 sessions:
   session-06: {from: "2026-11-15", to: "2026-11-19", plan_credits: 279.42}
   session-07: {from: "2026-11-20", to: "2026-11-28", plan_credits: 300.00}
   session-08: {from: "2026-11-29", to: "2026-12-06", plan_credits: 200.00}
+  session-09: {from: "2026-12-07", to: "2026-12-15", plan_credits: 260.00}
+  session-10: {from: "2026-12-16", to: "2026-12-22", plan_credits: 240.00}
+  session-11: {from: "2026-12-23", to: "2027-01-12", plan_credits: 220.00}
+  session-12: {from: "2027-01-13", to: "2027-01-26", plan_credits: 200.00}

@@ -1,30 +1,87 @@
-"""Termin 9: Kunde 03 (HarborFlow) über die Projekt-Registry, isoliert von Kunde 01/02."""
+"""Termin 9: Deterministischer 3-Mandanten-Isolations- & Negativtest (Kriterium A3).
+
+Weist nach, dass client-03 (HarborFlow) ueber die bestehende Factory-Registry
+strikt auf client-03-harborflow begrenzt ist und niemals in client-01-website
+(Nordwerk) oder client-02-quotation (HansePack) schreiben kann.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
 
 import pytest
 
-from src.agents.common import REPO_ROOT
-from src.projects import assert_target_belongs_to_project, default_checkout, get_project
+from src.agents.common import write_target_text_file
+from src.projects import assert_target_belongs_to_project, get_project
 
 
-def test_client03_registered():
+def _snapshot(root: Path) -> dict[str, str]:
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and ".git" not in path.relative_to(root).parts:
+            files[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return files
+
+
+@pytest.fixture
+def three_checkouts(tmp_path: Path) -> tuple[Path, Path, Path]:
+    nw = tmp_path / "client-01-website"
+    nw.mkdir(parents=True)
+    (nw / "index.html").write_text("<html><body>Nordwerk</body></html>", encoding="utf-8")
+
+    hp = tmp_path / "client-02-quotation"
+    hp.mkdir(parents=True)
+    (hp / "quotation.py").write_text("RULE = 'HP-V2'\n", encoding="utf-8")
+
+    hf = tmp_path / "client-03-harborflow"
+    (hf / "app").mkdir(parents=True)
+    (hf / "app" / "main.py").write_text("# HarborFlow\n", encoding="utf-8")
+    return nw, hp, hf
+
+
+def test_client_03_registered_in_projects() -> None:
     cfg = get_project("client-03")
     assert cfg.customer == "HarborFlow"
     assert cfg.checkout_dir == "client-03-harborflow"
-    assert cfg.repository == "Vanitas50/client-03-harborflow"
-    assert default_checkout("client-03") == (REPO_ROOT / "client-03-harborflow").resolve()
+    assert "app/main.py" in cfg.default_input_files
+    assert "tests/test_hf_v1.py" in cfg.default_test_targets
 
 
-def test_client03_own_subdirectory_allowed():
-    assert_target_belongs_to_project("client-03", str(REPO_ROOT / "client-03-harborflow" / "app"))
+def test_client_03_blocked_from_client_01_and_client_02(three_checkouts: tuple[Path, Path, Path]) -> None:
+    nw, hp, hf = three_checkouts
+    assert_target_belongs_to_project("client-03", str(hf))
 
-
-@pytest.mark.parametrize("foreign", ["client-01-website", "client-02-quotation"])
-def test_client03_cannot_target_previous_customers(foreign):
     with pytest.raises(ValueError, match="Project isolation violation"):
-        assert_target_belongs_to_project("client-03", str(REPO_ROOT / foreign / "sub"))
+        assert_target_belongs_to_project("client-03", str(nw))
 
-
-@pytest.mark.parametrize("project_id", ["client-01", "client-02"])
-def test_previous_customers_cannot_target_client03(project_id):
     with pytest.raises(ValueError, match="Project isolation violation"):
-        assert_target_belongs_to_project(project_id, str(REPO_ROOT / "client-03-harborflow" / "app"))
+        assert_target_belongs_to_project("client-03", str(hp))
+
+
+def test_client_01_and_02_blocked_from_client_03(three_checkouts: tuple[Path, Path, Path]) -> None:
+    _, _, hf = three_checkouts
+    with pytest.raises(ValueError, match="Project isolation violation"):
+        assert_target_belongs_to_project("client-01", str(hf))
+
+    with pytest.raises(ValueError, match="Project isolation violation"):
+        assert_target_belongs_to_project("client-02", str(hf))
+
+
+def test_client_03_write_blocks_traversal_and_preserves_other_clients(
+    three_checkouts: tuple[Path, Path, Path],
+) -> None:
+    nw, hp, hf = three_checkouts
+    nw_before = _snapshot(nw)
+    hp_before = _snapshot(hp)
+
+    with pytest.raises(ValueError):
+        write_target_text_file("../client-02-quotation/quotation.py", "CORRUPTED", target_dir=str(hf))
+
+    with pytest.raises(ValueError):
+        write_target_text_file("../client-01-website/index.html", "CORRUPTED", target_dir=str(hf))
+
+    write_target_text_file("app/service.py", "RULE_VERSION = 'HF-V1'\n", target_dir=str(hf))
+    assert (hf / "app" / "service.py").read_text(encoding="utf-8") == "RULE_VERSION = 'HF-V1'\n"
+    assert _snapshot(nw) == nw_before
+    assert _snapshot(hp) == hp_before
