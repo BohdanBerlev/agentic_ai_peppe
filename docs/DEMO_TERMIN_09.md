@@ -212,7 +212,7 @@ grep "^2026-12-14" costs/usage.csv | cut -d, -f2,8
 awk -F, '$1>="2026-12-07" && $1<="2026-12-15"{s+=$8} END{printf "%.2f Cr. (Plan 260)\n", s}' costs/usage.csv
 ```
 
-→ **268,01 Cr.**: 8 Agentenläufe 115,01 · Lars 1,5 h 150,00 · CI 3,00. Plan 260 → **3 % drüber**, weil die 4 Fehlläufe mitzählen. Budget T9–T12: 260 / 240 / 220 / 200 = **920 Cr.** (`costs/budget.yaml`). Ollama lokal = 0 € Cloud.
+→ **305,01 Cr.** (Stand 13:40, jeder weitere Push = +1 CI-Lauf): 8 Agentenläufe 115,01 · Menschen 1,75 h 175,00 (Lars 1,5 h, David 0,25 h) · 15 CI-Läufe 15,00, einzeln mit Run-ID. Plan 260 → **17 % drüber**; Ursache: 4 Fehlläufe (48,84) und viele Pushes. Ohne die Fehlläufe 256,16 → im Plan. Budget T9–T12: 260 / 240 / 220 / 200 = **920 Cr.** (`costs/budget.yaml`). Ollama lokal = 0 € Cloud.
 
 ## 11. Dashboard (optional)
 
@@ -232,7 +232,7 @@ Oben **client-03 · HarborFlow HF-V1** und **session-09** wählen → Läufe, Ko
 |---|---|
 | A Factory (40) | `src/projects.py` (client-03), Traces in `evidence/session-09/`, Trennungstests 13 passed, QA-Gate-Blockade auf `ea92d528` |
 | B Produkt (30) | `client-03-harborflow` @ `bb0ec51` (`HF-V1-v0.1`), 8 Produkttests, Smoke-Test 2 passed, frischer Klon, Prüfsummen |
-| C Messung (20) | `costs/usage.csv` (268,01 Cr. in T9 inkl. Fehlläufe), `costs/budget.yaml` (920 Cr.) |
+| C Messung (20) | `costs/usage.csv` (305,01 Cr. in T9 inkl. Fehlläufe, Plan 260), `costs/budget.yaml` (920 Cr.) |
 | D Verantwortung (10) | `docs/issue_hf01.md`, `docs/ADR_001_vertical_slice.md`, `evidence/session-09.md` |
 
 Ende: zweites Fenster **Ctrl+C**.
