@@ -2,6 +2,13 @@
 
 Gleicher Ablauf wie [`DEMO_TERMIN_09.md`](DEMO_TERMIN_09.md) (Mac), hier mit PowerShell-Befehlen. Produkt `Vanitas50/client-03-harborflow` @ `bb0ec51` (Tag `HF-V1-v0.1`), alles lokal, ohne LLM.
 
+## Was wir zeigen (Lernziele L9.1–L9.4)
+
+- **L9.1 Factory wiederverwendet, kein Fork:** Kunde 03 ist nur ein Eintrag in `src/projects.py`. 4 echte lokale Ollama-Läufe haben Tests, Fachkern und API geschrieben; das QA-Gate hat 2 Restfehler blockiert, Lars hat sie von Hand behoben (4 Zeilen).
+- **L9.2 Vertical Slice HF-V1:** CSV und JSONL rein → Status, Ausnahmen, Entscheidung, Audit raus; 100 % gleich mit den Erwartungswerten des Kunden.
+- **L9.3 Kundengrenzen:** client-03 kann nicht in client-01/02 schreiben; Kunden sehen nur ihre eigenen Daten. Ehrlich: Datentrennung, keine echte Zugriffskontrolle (kein Login).
+- **L9.4 Kosten:** alles gebucht, auch Fehlläufe; Budget T9–T12 = 920 Cr.
+
 ## 0. Vorbereitung
 
 PowerShell im Factory-Hauptordner (`agentic_ai_peppe`) öffnen:
@@ -154,6 +161,14 @@ cd $F; Remove-Item -Recurse -Force "$env:TEMP\hf-frisch"
 
 ## 8. Factory: drei Kunden getrennt
 
+Alle Repos sauber und auf GitHub-Stand:
+
+```powershell
+cd $F; git status -sb; git -C client-02-quotation status -sb; git -C client-03-harborflow status -sb
+```
+
+→ jeweils `## main...origin/main` in der ersten Zeile
+
 ```powershell
 & $PY -m pytest -q tests/test_project_separation_t9.py tests/test_project_separation_t6.py; git checkout -q -- docs/dashboard/customer-agentic-dashboard.html
 ```
@@ -191,6 +206,23 @@ Import-Csv costs\usage.csv | Where-Object { $_.date -eq "2026-12-14" } | Format-
 ```
 
 → **268,01 Cr.**: 8 Agentenläufe 115,01 · Lars 1,5 h 150,00 · CI 3,00. Plan 260 → **3 % drüber**, weil die 4 Fehlläufe mitzählen. Budget T9–T12: 260 / 240 / 220 / 200 = **920 Cr.** (`costs\budget.yaml`). Ollama lokal = 0 € Cloud.
+
+## 11. Dashboard (optional)
+
+```powershell
+cd $F; & $PY -m src.observability.dashboard --serve --port 8001
+```
+
+Browser: **http://127.0.0.1:8001/dashboard** → oben **client-03 · HarborFlow HF-V1** und **session-09** wählen → Läufe, Kosten, Human Gate. Beenden mit **Strg+C**.
+
+## Bewertungsraster – wo der Beleg ist
+
+| Bereich | Beleg |
+|---|---|
+| A Factory (40) | `src/projects.py` (client-03), Traces in `evidence/session-09/`, Trennungstests 13 passed, QA-Gate-Blockade auf `ea92d528` |
+| B Produkt (30) | `client-03-harborflow` @ `bb0ec51` (`HF-V1-v0.1`), 8 Produkttests, Smoke-Test 2 passed, frischer Klon, Prüfsummen |
+| C Messung (20) | `costs/usage.csv` (268,01 Cr. in T9 inkl. Fehlläufe), `costs/budget.yaml` (920 Cr.) |
+| D Verantwortung (10) | `docs/issue_hf01.md`, `docs/ADR_001_vertical_slice.md`, `evidence/session-09.md` |
 
 Ende: zweites Fenster **Strg+C**.
 
