@@ -42,6 +42,14 @@ PROJECTS: dict[str, ProjectConfig] = {
         ("test_quotation.py",),
         default_issue_file="issue_hp01.md",
     ),
+    "client-03": ProjectConfig(
+        "client-03",
+        "HarborFlow",
+        "client-03-harborflow",
+        "Vanitas50/client-03-harborflow",
+        ("app/main.py",),
+        ("tests/test_hf_v1.py",),
+    ),
 }
 
 
