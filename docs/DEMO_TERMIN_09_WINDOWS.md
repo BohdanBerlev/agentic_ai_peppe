@@ -11,17 +11,17 @@ Gleicher Ablauf wie [`DEMO_TERMIN_09.md`](DEMO_TERMIN_09.md) (Mac), hier mit Pow
 
 ## 0. Vorbereitung
 
-PowerShell im Factory-Hauptordner (`agentic_ai_peppe`) öffnen:
+PowerShell im Factory-Hauptordner öffnen (der Ordner mit `src\`, `tests\` und `.venv\`, bei jedem anders benannt):
 
 ```powershell
-git pull origin main; git -C client-03-harborflow pull origin main --tags
+git pull origin main; if (!(Test-Path client-03-harborflow)) { git clone https://github.com/Vanitas50/client-03-harborflow.git }; git -C client-03-harborflow pull origin main --tags
 ```
 
 ```powershell
 $F = (Get-Location).Path; $PY = "$F\.venv\Scripts\python.exe"; $U = "http://127.0.0.1:8000"; cd "$F\client-03-harborflow"
 ```
 
-Zweites PowerShell-Fenster, offen lassen (Neustart = leerer Speicher):
+Zweites PowerShell-Fenster, ebenfalls im Factory-Hauptordner, offen lassen (Neustart = leerer Speicher):
 
 ```powershell
 cd client-03-harborflow; ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000

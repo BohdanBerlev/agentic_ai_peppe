@@ -13,18 +13,20 @@ Windows/PowerShell: siehe [`DEMO_TERMIN_09_WINDOWS.md`](DEMO_TERMIN_09_WINDOWS.m
 
 ## 0. Vorbereitung
 
+Terminal im Factory-Hauptordner öffnen (der Ordner mit `src/`, `tests/` und `.venv/`, bei jedem anders benannt):
+
 ```bash
-cd "/Users/Admin/Downloads/Tafsir App/UNI/termin7-demo" && git pull -q && (cd client-03-harborflow && git pull -q origin main --tags)
+git pull -q && ([ -d client-03-harborflow ] || git clone -q https://github.com/Vanitas50/client-03-harborflow.git) && git -C client-03-harborflow pull -q origin main --tags
 ```
 
 ```bash
-F="/Users/Admin/Downloads/Tafsir App/UNI/termin7-demo"; PY="$F/.venv/bin/python"; U=http://127.0.0.1:8000; cd "$F/client-03-harborflow"
+F="$(pwd)"; PY="$F/.venv/bin/python"; U=http://127.0.0.1:8000; cd "$F/client-03-harborflow"
 ```
 
-Zweites Fenster (Cmd+N), offen lassen (Neustart = leerer Speicher):
+Zweites Fenster (Cmd+N), ebenfalls im Factory-Hauptordner, offen lassen (Neustart = leerer Speicher):
 
 ```bash
-cd "/Users/Admin/Downloads/Tafsir App/UNI/termin7-demo/client-03-harborflow" && ../.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+cd client-03-harborflow && ../.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ## 1. Start und Import (CSV + JSONL)
