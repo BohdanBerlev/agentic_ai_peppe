@@ -32,6 +32,7 @@ class WorkflowCost:
     seconds: float
     first_logged_at: str
     status: str  # "error" wenn irgendeine Zeile status == "error", sonst "success"
+    project_id: str = ""
 
 
 @dataclass
@@ -101,8 +102,11 @@ def aggregate_traces(paths: Iterable[Path]) -> dict[str, WorkflowCost]:
                 "seconds": 0.0,
                 "logged": [],
                 "status": "success",
+                "project_id": row.get("project_id") or "",
             },
         )
+        if not entry.get("project_id"):
+            entry["project_id"] = row.get("project_id") or ""
         if not is_summary:
             entry["credits"] += float(row.get("estimated_cost_credits") or 0.0)
             entry["calls"] += int(row.get("calls") or 0)
@@ -128,6 +132,7 @@ def aggregate_traces(paths: Iterable[Path]) -> dict[str, WorkflowCost]:
             seconds=e["seconds"],
             first_logged_at=min(e["logged"]) if e["logged"] else "",
             status=e["status"],
+            project_id=e["project_id"],
         )
     return result
 
@@ -135,6 +140,9 @@ def aggregate_traces(paths: Iterable[Path]) -> dict[str, WorkflowCost]:
 def _default_label(wc: WorkflowCost) -> tuple[str, str]:
     if wc.task_id.startswith(("CR-", "HP-")):
         return wc.task_id, f"Kundenlauf {wc.task_id}"
+    if wc.task_id.startswith("HF-") or wc.project_id == "client-03":
+        task_col = wc.task_id if wc.task_id.startswith("HF-") else "HF-T9"
+        return task_col, f"Kundenlauf client-03 HarborFlow ({wc.task_id})"
     return "FACTORY-DEV", f"Factory-Werkzeug ({wc.task_id}), nicht Kundenprodukt"
 
 

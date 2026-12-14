@@ -120,6 +120,55 @@ def test_book_is_idempotent_and_labels(tmp_path):
     assert "\r" not in usage.read_text(encoding="utf-8")
 
 
+def test_client03_runs_booked_as_customer_delivery(tmp_path):
+    trace = tmp_path / "trace.jsonl"
+    _write_trace(
+        trace,
+        [
+            {
+                "workflow_id": "wf-a",
+                "task_id": "task-123",
+                "project_id": "client-03",
+                "agent": "backend_agent",
+                "provider": "ollama",
+                "model": "agy-coder-9b",
+                "calls": 1,
+                "duration_seconds": 10,
+                "estimated_cost_credits": 1.5,
+                "status": "success",
+                "logged_at": "2026-12-14T10:00:00+00:00",
+            },
+            {
+                "workflow_id": "wf-b",
+                "task_id": "HF-T9-TESTS",
+                "project_id": "client-03",
+                "agent": "backend_agent",
+                "provider": "ollama",
+                "model": "agy-coder-9b",
+                "calls": 1,
+                "duration_seconds": 10,
+                "estimated_cost_credits": 1.5,
+                "status": "success",
+                "logged_at": "2026-12-14T10:00:00+00:00",
+            },
+        ],
+    )
+    usage = tmp_path / "usage.csv"
+    usage.write_text(
+        "date,task_id,actor_type,actor,activity,quantity,unit,credits,notes\n",
+        encoding="utf-8",
+    )
+
+    book_workflows([trace], usage_csv=usage)
+
+    with usage.open(encoding="utf-8", newline="") as fh:
+        rows = {r["notes"].split("workflow_id=")[1].split(";")[0]: r for r in csv.DictReader(fh)}
+    assert rows["wf-a"]["task_id"] == "HF-T9"
+    assert "Kundenlauf client-03 HarborFlow (task-123)" in rows["wf-a"]["notes"]
+    assert rows["wf-b"]["task_id"] == "HF-T9-TESTS"
+    assert all("FACTORY-DEV" not in r["task_id"] for r in rows.values())
+
+
 def test_budget_status_over_plan(tmp_path):
     budget = tmp_path / "budget.yaml"
     budget.write_text(
