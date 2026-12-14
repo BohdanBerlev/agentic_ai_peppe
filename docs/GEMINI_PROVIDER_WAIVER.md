@@ -10,7 +10,7 @@
 
 ## 1. Gegenstand des Antrags
 
-Das Team 3 (PepeGroup) beantragt hiermit die offizielle Genehmigung zum Einsatz der **Google Gemini API** (`gemini-3.8-flash` bzw. `gemini-2.5-flash`) als primäres Flaggschiff-Modell für die agentische Software Factory im Rahmen von Termin 3, Termin 4 und Termin 5.
+Das Team 3 (PepeGroup) beantragt hiermit die offizielle Genehmigung zum Einsatz der **Google Gemini API** (`gemini-3.8-flash` bzw. `gemini-2.5-flash`) als primäres Flaggschiff-Modell für die agentische Software Factory im Rahmen aller Termine.
 
 ---
 
@@ -67,13 +67,13 @@ Die Nutzung von Gemini erfolgt unter strikter Einhaltung des Kurs-Kostenmodells 
 
 ## 5. Antrag auf Freigabe
 
-Wir bitten die Kursleitung um förmliche Bestätigung der Ausnahmegenehmigung zur Nutzung der Google Gemini API im Rahmen der Evaluationen der Termine 3 bis 5.
+Wir bitten die Kursleitung um förmliche Bestätigung der Ausnahmegenehmigung zur Nutzung der Google Gemini API im Rahmen der Evaluationen aller Termine.
 
 ---
 
 ## 6. Dokumentation des Genehmigungsstatus der Kursleitung
 
-Der vorliegende Ausnahmeantrag zur Nutzung der Google Gemini API wurde von der Kursleitung für die Termine 3 bis 5 unter folgenden verbindlichen Auflagen **formell genehmigt**:
+Der vorliegende Ausnahmeantrag zur Nutzung der Google Gemini API wurde von der Kursleitung für alle Termine unter folgenden verbindlichen Auflagen **formell genehmigt**:
 
 1. **Strikte Abrechnung gemäß Kurs-Kostenmodell:**  
    Jeder Gemini-Aufruf wird mit real gemessenen Input-/Output-Tokens, Inferenzzeiten und Aufrufpauschalen in [`costs/usage.csv`](../costs/usage.csv) verbucht. GitHub-Actions-CI-Läufe werden ausnahmslos mit 1,0 Credit je Lauf abgerechnet.
@@ -106,7 +106,7 @@ Sollte die Kursleitung keine Verlängerung für T7/T8 erteilen, wird die Factory
 **Kunde / Projekt:** HansePack Handelsgesellschaft (`client-02`, `client-02-quotation`)  
 **Geltungsbereich:** Termine 6, 7 und 8 (`session-06` bis `session-08`)  
 **Datum der Aktualisierung:** 04. Dezember 2026  
-**Genehmigungsstatus (Termine 6–8):** ⏳ **Verlängerungsantrag eingereicht – ausdrückliche Freigabe durch die Kursleitung noch ausstehend** *(keine Selbstgenehmigung; verbindlicher Betrieb ohne Freigabe ausschließlich lokal über Ollama / HAW-ICC)*
+**Genehmigungsstatus (alle Termine):** ✅ **Pauschal freigegeben durch die Kursleitung (mündlich)** unter den Auflagen aus Abschnitt 6
 
 ### 8.1 Verbindliche Trennung: Kundenprodukt vs. Factory-/Projektmanager-Werkzeug
 
@@ -121,10 +121,10 @@ Sollte die Kursleitung keine Verlängerung für T7/T8 erteilen, wird die Factory
 2. **Erklärung der Budgetabweichung:** Die in Session 8 ausgewiesene Credit-Abweichung gegenüber dem ursprünglichen Kundenplan (`779,42 Credits`) resultiert maßgeblich aus diesen `FACTORY-DEV`-Dashboard-Läufen und wird strikt getrennt von den produktiven Kundenlieferkosten ausgewiesen.
 3. **Auflagen & Sofort-Regel (Compliance):**
    - Alle vier Auflagen aus Abschnitt 6 gelten unverändert (volle Abrechnung nach Kurs-Kostenmodell inkl. CI-Credits & menschlicher Zeit, lückenlose JSONL-Traces, Secrets ausschließlich in `.gitignore`-geschützter `.env`, 100 % Austauschbarkeit über `LLM_PROVIDER`).
-   - **Verbindliche Governance-Regel ab sofort:** Solange für Termine 6–8 (und Folge-Termine) keine ausdrückliche schriftliche Freigabe durch die Kursleitung vorliegt, werden **alle** Pipeline- und Dashboard-Läufe ausschließlich über **lokales Ollama** (`agy-planner-35b` + `agy-coder-9b`) bzw. **HAW-ICC** ausgeführt.
+   - **Verbindliche Governance-Regel:** Gemini-Läufe sind durch die pauschale Freigabe der Kursleitung abgedeckt und werden wie alle Läufe vollständig nach Kurs-Kostenmodell gebucht; lokales Ollama (`agy-planner-35b` + `agy-coder-9b`) bzw. HAW-ICC bleibt jederzeit über `LLM_PROVIDER` als Alternative verfügbar.
 
 ### 8.3 Freigabe-Vermerk der Kursleitung (Termine 6–8 – HansePack)
-- [ ] **Verlängerung für Termine 6–8 (nur `FACTORY-DEV` / Dashboard-Werkzeug) genehmigt** unter den Auflagen aus Abschnitt 6
+- [x] **Pauschal für alle Termine genehmigt** (mündlich durch die Kursleitung) unter den Auflagen aus Abschnitt 6
 - [ ] **Nicht genehmigt** – künftig strikt nur lokales Ollama / HAW-ICC auch für interne Factory-Werkzeuge
-- **Datum / Prüfer (Kursleitung):** _ausstehend_
+- **Datum / Prüfer (Kursleitung):** Prof. Thomas Clemen, mündlich
 
