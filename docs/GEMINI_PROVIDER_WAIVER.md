@@ -106,7 +106,7 @@ Sollte die Kursleitung keine Verlängerung für T7/T8 erteilen, wird die Factory
 **Kunde / Projekt:** HansePack Handelsgesellschaft (`client-02`, `client-02-quotation`)  
 **Geltungsbereich:** Termine 6, 7 und 8 (`session-06` bis `session-08`)  
 **Datum der Aktualisierung:** 04. Dezember 2026  
-**Genehmigungsstatus (alle Termine):** ✅ **Pauschal freigegeben durch die Kursleitung (mündlich)** unter den Auflagen aus Abschnitt 6
+**Genehmigungsstatus (alle Termine):** ✅ **Pauschal freigegeben durch die Kursleitung (mündlich)** für Google Gemini, DeepSeek und Anthropic Claude unter den Auflagen aus Abschnitt 6
 
 ### 8.1 Verbindliche Trennung: Kundenprodukt vs. Factory-/Projektmanager-Werkzeug
 
@@ -121,10 +121,10 @@ Sollte die Kursleitung keine Verlängerung für T7/T8 erteilen, wird die Factory
 2. **Erklärung der Budgetabweichung:** Die in Session 8 ausgewiesene Credit-Abweichung gegenüber dem ursprünglichen Kundenplan (`779,42 Credits`) resultiert maßgeblich aus diesen `FACTORY-DEV`-Dashboard-Läufen und wird strikt getrennt von den produktiven Kundenlieferkosten ausgewiesen.
 3. **Auflagen & Sofort-Regel (Compliance):**
    - Alle vier Auflagen aus Abschnitt 6 gelten unverändert (volle Abrechnung nach Kurs-Kostenmodell inkl. CI-Credits & menschlicher Zeit, lückenlose JSONL-Traces, Secrets ausschließlich in `.gitignore`-geschützter `.env`, 100 % Austauschbarkeit über `LLM_PROVIDER`).
-   - **Verbindliche Governance-Regel:** Gemini-Läufe sind durch die pauschale Freigabe der Kursleitung abgedeckt und werden wie alle Läufe vollständig nach Kurs-Kostenmodell gebucht; lokales Ollama (`agy-planner-35b` + `agy-coder-9b`) bzw. HAW-ICC bleibt jederzeit über `LLM_PROVIDER` als Alternative verfügbar.
+   - **Verbindliche Governance-Regel:** Gemini-, DeepSeek- und Claude-Läufe sind durch die pauschale Freigabe der Kursleitung abgedeckt und werden wie alle Läufe vollständig nach Kurs-Kostenmodell gebucht; lokales Ollama (`agy-planner-35b` + `agy-coder-9b`) bzw. HAW-ICC bleibt jederzeit über `LLM_PROVIDER` als Alternative verfügbar.
 
 ### 8.3 Freigabe-Vermerk der Kursleitung (Termine 6–8 – HansePack)
-- [x] **Pauschal für alle Termine genehmigt** (mündlich durch die Kursleitung) unter den Auflagen aus Abschnitt 6
+- [x] **Pauschal für alle Termine genehmigt** (mündlich durch die Kursleitung) für Google Gemini, DeepSeek und Anthropic Claude unter den Auflagen aus Abschnitt 6
 - [ ] **Nicht genehmigt** – künftig strikt nur lokales Ollama / HAW-ICC auch für interne Factory-Werkzeuge
 - **Datum / Prüfer (Kursleitung):** Prof. Thomas Clemen, mündlich
 
