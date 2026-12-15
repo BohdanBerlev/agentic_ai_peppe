@@ -17,6 +17,16 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["ollama", "openai_compatible", "google"] = "ollama"
     llm_model: str = "qwen3:4b"
+    llm_planner_model: str | None = None
+    llm_worker_model: str | None = None
+    llm_security_model: str | None = None
+    llm_reviewer_model: str | None = None
+    llm_num_ctx: int = 8192
+    llm_planner_num_ctx: int | None = None
+    llm_worker_num_ctx: int | None = None
+    llm_security_num_ctx: int | None = None
+    llm_reviewer_num_ctx: int | None = None
+    ollama_keep_alive: str = "15m"
     llm_base_url: str = "http://localhost:11434"
     llm_api_key: str = Field(
         default="",

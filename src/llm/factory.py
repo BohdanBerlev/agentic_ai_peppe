@@ -80,26 +80,42 @@ def get_chat_model(
     settings = settings or get_settings()
 
     if settings.llm_provider == "ollama":
-        if role == "worker" and os.getenv("LLM_WORKER_MODEL"):
-            model_name = os.getenv("LLM_WORKER_MODEL", settings.llm_model)
-            num_ctx = int(os.getenv("LLM_WORKER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
+        planner_model = os.getenv("LLM_PLANNER_MODEL") or settings.llm_planner_model
+        worker_model = os.getenv("LLM_WORKER_MODEL") or settings.llm_worker_model
+        security_model = os.getenv("LLM_SECURITY_MODEL") or settings.llm_security_model
+        reviewer_model = os.getenv("LLM_REVIEWER_MODEL") or settings.llm_reviewer_model
+
+        default_ctx = int(os.getenv("LLM_NUM_CTX") or settings.llm_num_ctx)
+        planner_ctx = int(os.getenv("LLM_PLANNER_NUM_CTX") or settings.llm_planner_num_ctx or default_ctx)
+        worker_ctx = int(os.getenv("LLM_WORKER_NUM_CTX") or settings.llm_worker_num_ctx or default_ctx)
+        reviewer_ctx = int(
+            os.getenv("LLM_REVIEWER_NUM_CTX")
+            or settings.llm_reviewer_num_ctx
+            or os.getenv("LLM_WORKER_NUM_CTX")
+            or settings.llm_worker_num_ctx
+            or default_ctx
+        )
+        security_ctx = int(
+            os.getenv("LLM_SECURITY_NUM_CTX")
+            or settings.llm_security_num_ctx
+            or reviewer_ctx
+        )
+
+        if role == "worker":
+            model_name = worker_model or settings.llm_model
+            num_ctx = worker_ctx
+        elif role == "security":
+            model_name = security_model or reviewer_model or worker_model or settings.llm_model
+            num_ctx = security_ctx
         elif role == "reviewer":
-            model_name = (
-                os.getenv("LLM_REVIEWER_MODEL")
-                or os.getenv("LLM_WORKER_MODEL")
-                or settings.llm_model
-            )
-            num_ctx = int(
-                os.getenv("LLM_REVIEWER_NUM_CTX")
-                or os.getenv("LLM_WORKER_NUM_CTX")
-                or os.getenv("LLM_NUM_CTX", "8192")
-            )
-        elif os.getenv("LLM_PLANNER_MODEL"):
-            model_name = os.getenv("LLM_PLANNER_MODEL", settings.llm_model)
-            num_ctx = int(os.getenv("LLM_PLANNER_NUM_CTX") or os.getenv("LLM_NUM_CTX", "8192"))
+            model_name = reviewer_model or worker_model or settings.llm_model
+            num_ctx = reviewer_ctx
+        elif planner_model:
+            model_name = planner_model
+            num_ctx = planner_ctx
         else:
             model_name = settings.llm_model
-            num_ctx = int(os.getenv("LLM_NUM_CTX", "8192"))
+            num_ctx = default_ctx
 
         return ChatOllama(
             model=model_name,
@@ -108,7 +124,7 @@ def get_chat_model(
             client_kwargs={"timeout": settings.llm_timeout_seconds},
             num_ctx=num_ctx,
             num_predict=settings.llm_max_output_tokens,
-            keep_alive=os.getenv("OLLAMA_KEEP_ALIVE", "15m"),
+            keep_alive=os.getenv("OLLAMA_KEEP_ALIVE") or settings.ollama_keep_alive,
             reasoning=False if json_mode and reasoning is None else reasoning,
             format="json" if json_mode else None,
         )

@@ -151,3 +151,86 @@ def test_main_script_is_run_directly(tmp_path):
     result = execute_repository_pytest(["check.py"], base_dir=str(tmp_path))
     assert result["tests_passed"] is True
     assert result["command"].startswith("python check.py")
+
+
+def test_factory_security_role_uses_security_model_and_fallback(monkeypatch):
+    from src.app.settings import Settings
+    from src.llm.factory import get_chat_model
+
+    for var in (
+        "LLM_PLANNER_MODEL",
+        "LLM_WORKER_MODEL",
+        "LLM_SECURITY_MODEL",
+        "LLM_REVIEWER_MODEL",
+        "LLM_SECURITY_NUM_CTX",
+        "LLM_REVIEWER_NUM_CTX",
+        "LLM_WORKER_NUM_CTX",
+        "LLM_PLANNER_NUM_CTX",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    settings = Settings(_env_file=None, llm_provider="ollama", llm_model="fallback-model")
+    monkeypatch.setenv("LLM_PLANNER_MODEL", "qwen4:35b-a3b")
+    monkeypatch.setenv("LLM_WORKER_MODEL", "flint-1.1:latest")
+    monkeypatch.setenv("LLM_REVIEWER_MODEL", "gemma4:26b")
+    monkeypatch.setenv("LLM_SECURITY_MODEL", "deepseek-r1:8b")
+    monkeypatch.setenv("LLM_SECURITY_NUM_CTX", "16384")
+
+    assert get_chat_model(settings=settings, json_mode=True, role="planner").model == "qwen4:35b-a3b"
+    assert get_chat_model(settings=settings, json_mode=True, role="worker").model == "flint-1.1:latest"
+    sec_llm = get_chat_model(settings=settings, json_mode=True, role="security")
+    assert sec_llm.model == "deepseek-r1:8b"
+    assert sec_llm.num_ctx == 16384
+    assert get_chat_model(settings=settings, json_mode=True, role="reviewer").model == "gemma4:26b"
+
+    # Ohne LLM_SECURITY_MODEL greift der Fallback auf LLM_REVIEWER_MODEL
+    monkeypatch.delenv("LLM_SECURITY_MODEL", raising=False)
+    monkeypatch.delenv("LLM_SECURITY_NUM_CTX", raising=False)
+    fallback_llm = get_chat_model(settings=settings, json_mode=True, role="security")
+    assert fallback_llm.model == "gemma4:26b"
+
+
+def test_factory_team_compatibility_single_qwen35_and_gemini(monkeypatch):
+    from src.app.settings import Settings
+    from src.llm import factory
+
+    for var in (
+        "LLM_PLANNER_MODEL",
+        "LLM_WORKER_MODEL",
+        "LLM_SECURITY_MODEL",
+        "LLM_REVIEWER_MODEL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    # 1. Kollegen mit lokalem Qwen 3.5 (nur LLM_MODEL gesetzt, keine Rollen-Variablen)
+    qwen_settings = Settings(_env_file=None, llm_provider="ollama", llm_model="qwen3.5:9b")
+    for role in ("planner", "worker", "security", "reviewer", None):
+        assert factory.get_chat_model(settings=qwen_settings, json_mode=True, role=role).model == "qwen3.5:9b"
+
+    # 2. Kollegen mit Gemini API (ignoriert Ollama-Rollenvariablen komplett)
+    monkeypatch.setenv("LLM_SECURITY_MODEL", "deepseek-r1:8b")
+    monkeypatch.setattr(factory, "resolve_google_model", lambda req, key: req or "gemini-3.8-flash")
+    gemini_settings = Settings(
+        _env_file=None,
+        llm_provider="google",
+        llm_model="gemini-3.8-flash",
+        llm_api_key="test-key-not-real",
+    )
+    for role in ("planner", "worker", "security", "reviewer"):
+        gemini_llm = factory.get_chat_model(settings=gemini_settings, json_mode=True, role=role)
+        assert gemini_llm.model == "gemini-3.8-flash"
+
+
+def test_qa_security_graph_requests_security_role(monkeypatch):
+    from src.agents import qa_security_agent
+
+    captured: dict[str, object] = {}
+
+    def fake_get_chat_model(*, json_mode: bool = False, role: str | None = None, **kwargs):
+        captured["json_mode"] = json_mode
+        captured["role"] = role
+        return MockLLMQASecurity()
+
+    monkeypatch.setattr(qa_security_agent, "get_chat_model", fake_get_chat_model)
+    qa_security_agent.build_qa_security_graph()
+    assert captured == {"json_mode": True, "role": "security"}
