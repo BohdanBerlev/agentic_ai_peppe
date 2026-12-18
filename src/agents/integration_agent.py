@@ -81,9 +81,35 @@ def _parse_integration_result(text: str) -> IntegrationHandoverReport:
         )
 
 
+def _compact_upstream_artifacts(upstream: dict[str, Any]) -> dict[str, Any]:
+    """Compress upstream handover dicts to reduce input tokens while preserving decision-relevant fields."""
+    compact: dict[str, Any] = {}
+    for key, val in (upstream or {}).items():
+        if not isinstance(val, dict):
+            compact[key] = val
+            continue
+        item: dict[str, Any] = {}
+        if "status_str" in val:
+            item["status_str"] = val["status_str"]
+        if "summary" in val and isinstance(val["summary"], str):
+            item["summary"] = val["summary"][:240]
+        for list_key in ("findings", "security_risks", "acceptance_criteria", "delivery_risks", "interface_gaps"):
+            if isinstance(val.get(list_key), list) and val[list_key]:
+                item[list_key] = [str(x)[:140] for x in val[list_key][:5]]
+        if isinstance(val.get("pytest_execution"), dict):
+            pe = val["pytest_execution"]
+            item["pytest_execution"] = {
+                "tests_passed": pe.get("tests_passed"),
+                "summary": pe.get("summary"),
+            }
+        compact[key] = item or val
+    return compact
+
+
 def build_integration_graph(llm: Any | None = None, *, trace_context: dict[str, Any] | None = None):
     llm = llm or get_chat_model(json_mode=True, role="reviewer")
     trace_ctx = trace_context if trace_context is not None else {"tools": [], "calls": 0}
+    trace_ctx["model"] = getattr(llm, "model", None) or getattr(llm, "model_name", None) or "mock"
 
     def inspect_interfaces(state: IntegrationState) -> IntegrationState:
         target = state.get("target_file")
@@ -91,7 +117,7 @@ def build_integration_graph(llm: Any | None = None, *, trace_context: dict[str, 
             trace_ctx["tools"].append("read_repository_text_file")
             try:
                 snippet = read_repository_text_file(target, base_dir=state.get("base_dir"))
-                return {"source_snippet": snippet[:1500]}
+                return {"source_snippet": snippet[:1000]}
             except Exception as exc:
                 return {"error": str(exc)}
         return {"source_snippet": ""}
@@ -104,15 +130,17 @@ def build_integration_graph(llm: Any | None = None, *, trace_context: dict[str, 
             content=(
                 "You are the Integration Engineer. Validate the agent-to-agent (A2A) handover artifacts "
                 "(Requirements -> Project Plan -> Architecture -> Security/QA) and system API interfaces for "
-                "consistency and completeness. Return ONLY a JSON object with EXACTLY these 4 keys:\n"
+                "consistency and completeness. Keep summary to 1-2 sentences and list at most 5 concise gaps. "
+                "Return ONLY a JSON object with EXACTLY these 4 keys:\n"
                 '{"status_str": "approved", "summary": "integration check summary", '
                 '"validated_handovers": ["PO->PM", "PM->SA"], "interface_gaps": []}\n'
                 "Allowed values for status_str: 'approved' or 'changes_requested'."
             )
         )
+        compact_upstream = _compact_upstream_artifacts(state.get("upstream_artifacts", {}))
         prompt = (
             f"Upstream Agent Handover Artifacts:\n"
-            f"{json.dumps(state.get('upstream_artifacts', {}), separators=(',', ':'), ensure_ascii=False)}"
+            f"{json.dumps(compact_upstream, separators=(',', ':'), ensure_ascii=False)}"
         )
         if state.get("source_snippet"):
             prompt += f"\n\nTarget interface code:\n{state['source_snippet']}"
@@ -190,7 +218,7 @@ def run_integration_check(
             "agent": "integration_agent",
             "role": "integration_engineer",
             "provider": settings.llm_provider if llm is None else "injected",
-            "model": settings.llm_model if llm is None else getattr(llm, "model", "mock"),
+            "model": ctx.get("model") or (settings.llm_model if llm is None else getattr(llm, "model", "mock")),
             "status": trace_status,
             "result_status": report.get("status_str"),
             "tools": ctx["tools"],

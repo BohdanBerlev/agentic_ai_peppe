@@ -170,8 +170,10 @@ def _parse_result(text: str, metrics: dict[str, Any]) -> CostReport:
         )
 
 
-def build_cost_graph(llm: Any | None = None):
+def build_cost_graph(llm: Any | None = None, *, trace_context: dict[str, Any] | None = None):
     llm = llm or get_chat_model(json_mode=True, role="reviewer")
+    if trace_context is not None:
+        trace_context["model"] = getattr(llm, "model", None) or getattr(llm, "model_name", None) or "mock"
 
     def load_logs(state: CostState) -> CostState:
         try:
@@ -228,7 +230,8 @@ def run_cost_analysis(
     run_id = str(uuid.uuid4())
     actual_workflow_id = workflow_id or run_id
     started = time.perf_counter()
-    graph = build_cost_graph(llm=llm)
+    trace_ctx: dict[str, Any] = {}
+    graph = build_cost_graph(llm=llm, trace_context=trace_ctx)
 
     status = None
     if budget_date:
@@ -248,8 +251,11 @@ def run_cost_analysis(
     })
     duration = time.perf_counter() - started
 
-    provider = os.getenv("LLM_PROVIDER", "unknown") if llm is None else "injected"
-    model = os.getenv("LLM_MODEL", "unknown") if llm is None else getattr(llm, "model", "mock")
+    from src.app.settings import get_settings
+
+    settings = get_settings()
+    provider = settings.llm_provider if llm is None else "injected"
+    model = trace_ctx.get("model") or (settings.llm_model if llm is None else getattr(llm, "model", "mock"))
 
     if state.get("error"):
         append_trace(

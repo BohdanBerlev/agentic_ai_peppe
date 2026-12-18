@@ -7,13 +7,13 @@ Die folgende Übersicht dokumentiert das aktuelle Kernteam (4 aktive Mitglieder 
 | Maxim Bers | macOS | PyCharm | 3.12 | Ollama | `qwen3:4b` | Erfolgreich |
 | Mehrose Farooq | macOS | PyCharm | 3.12 | Ollama | `qwen3:4b` | Erfolgreich |
 | David Pisarkiewicz | Windows 11 (HP Envy x360) | VS Code | 3.12 | Google AI Studio (`google`) | `gemini-3.8-flash` | Erfolgreich |
-| Lars Boos | Windows 11 | IntelliJ IDEA | 3.12.0 | Ollama | `Qwen 3.5 9B` | Erfolgreich |
+| Lars Boos | Windows 11 | IntelliJ IDEA | 3.12.0 | Ollama (4-Rollen-Routing) | `qwen4:35b-a3b`, `flint-1.1:latest`, `deepseek-r1:8b`, `gemma4:26b` | Erfolgreich |
 
 ### Abweichungen & Hinweise zum Setup
 
 - **Teamgröße:** In Termin 1 bestand die Gruppe aus 6 Personen (inkl. Leon und Bohdan, daher 30h in der historischen Kostenzeile `TERMIN-1` in `costs/usage.csv`). Seit Termin 2 besteht das aktive Team aus **4 Mitgliedern** (siehe `organization/company.md`), weshalb mindestens **8 Rollen** operativ durch Agenten/Hybrid-Workflows abgedeckt werden.
 - **David (Begründung für Google AI Studio / `gemini-3.8-flash`):** Nach notwendigem Gerätewechsel von macOS auf einen älteren Windows-11-Laptop (HP Envy x360) mit VS Code ist die lokale Ausführung von Ollama hardwareseitig nicht mehr stabil möglich. Da der HAW-ICC-Endpunkt seitens des Kurses noch nicht freigeschaltet wurde, nutzt David über die zentrale Provider-Factory (`src/llm/factory.py`) die Google AI Studio API (`LLM_PROVIDER=google`, `LLM_MODEL=gemini-3.8-flash`). Sobald ICC-Zugangsdaten vorliegen, kann ohne Codeänderung per `.env` auf `openai_compatible` umgestellt werden.
-- **Lars:** Qwen 3.5 9B statt des Starter-Modells `qwen3:4b`.
+- **Lars:** Lokales Ollama mit 4-Rollen-Routing über `src/llm/factory.py` (`qwen4:35b-a3b` als Planner, `flint-1.1:latest` als Worker, `deepseek-r1:8b` für Security-Audits, `gemma4:26b` als Reviewer/Doku; für Teamkollegen ohne Rollen-Variablen bleibt `LLM_MODEL` bzw. `LLM_PROVIDER=google` unverändert nutzbar).
 
 
 # Agentic AI Software Company – Starter Repository

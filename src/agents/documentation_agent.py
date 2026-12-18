@@ -606,11 +606,11 @@ def build_documentation_graph(llm: Any | None = None, *, trace_context: dict[str
             f"Run-Daten & Agenten-Ergebnisse:\n{json.dumps(compact_context, separators=(',', ':'), ensure_ascii=False)}"
         ]
         if state.get("issue_excerpt"):
-            prompt_parts.append(state["issue_excerpt"])
+            prompt_parts.append(state["issue_excerpt"][:1200])
         if state.get("task_sheet_excerpt"):
-            prompt_parts.append(f"Echtes Aufgabenblatt & Kontext:\n{state['task_sheet_excerpt']}")
+            prompt_parts.append(f"Echtes Aufgabenblatt & Kontext:\n{state['task_sheet_excerpt'][:1800]}")
         if state.get("rubric_excerpt"):
-            prompt_parts.append(f"Echtes Bewertungsraster:\n{state['rubric_excerpt']}")
+            prompt_parts.append(f"Echtes Bewertungsraster:\n{state['rubric_excerpt'][:1800]}")
 
         trace_ctx["calls"] += 1
         response = llm.invoke([system, HumanMessage(content="\n\n".join(prompt_parts))])

@@ -62,6 +62,7 @@ def _parse_architect_result(text: str) -> ArchitectureReport:
 def build_architect_graph(llm: Any | None = None, *, trace_context: dict[str, Any] | None = None):
     llm = llm or get_chat_model(json_mode=True, role="planner")
     trace_ctx = trace_context if trace_context is not None else {"tools": [], "calls": 0}
+    trace_ctx["model"] = getattr(llm, "model", None) or getattr(llm, "model_name", None) or "mock"
 
     def load_code(state: ArchitectState) -> ArchitectState:
         target_file = state.get("file_path", "src/app/main.py")
@@ -148,7 +149,7 @@ def run_architect_review(
             "agent": "architect_agent",
             "role": "software_architect",
             "provider": settings.llm_provider if llm is None else "injected",
-            "model": settings.llm_model if llm is None else getattr(llm, "model", "mock"),
+            "model": ctx.get("model") or (settings.llm_model if llm is None else getattr(llm, "model", "mock")),
             "status": trace_status,
             "result_status": report.get("status_str"),
             "tools": ctx["tools"],

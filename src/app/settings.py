@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_timeout_seconds: float = Field(default=120.0, gt=0)
     llm_max_output_tokens: int = Field(default=768, gt=0)
+    llm_planner_max_output_tokens: int | None = None
+    llm_worker_max_output_tokens: int | None = None
+    llm_security_max_output_tokens: int | None = None
+    llm_reviewer_max_output_tokens: int | None = None
 
     embedding_provider: Literal["ollama", "openai_compatible"] = "ollama"
     embedding_model: str = "nomic-embed-text"

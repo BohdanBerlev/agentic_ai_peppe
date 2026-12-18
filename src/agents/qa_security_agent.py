@@ -184,8 +184,11 @@ def build_qa_security_graph(
     trace_context: dict[str, Any] | None = None,
     run_tests: bool = False,
 ):
-    llm = llm or get_chat_model(json_mode=True, role="security")
+    llm_was_injected = llm is not None
+    resolved_role = "reviewer" if run_tests else "security"
+    llm = llm or get_chat_model(json_mode=True, role=resolved_role)
     trace_ctx = trace_context if trace_context is not None else {"tools": [], "calls": 0}
+    trace_ctx["model"] = getattr(llm, "model", None) or getattr(llm, "model_name", None) or "mock"
 
     def inspect_file(state: QASecurityState) -> QASecurityState:
         target = state.get("target_file")
@@ -215,12 +218,38 @@ def build_qa_security_graph(
     def analyze(state: QASecurityState) -> QASecurityState:
         role_mode = state.get("role_mode", "ai_safety_security_engineer")
         pytest_res = state.get("pytest_result")
+        php_risks = detect_php_security_risks(state.get("source_snippet", ""), state.get("target_file", ""))
+
+        # Zero-token deterministic fast-path for QA test execution when real pytest passed cleanly
+        if (
+            role_mode == "qa_test_engineer"
+            and pytest_res is not None
+            and pytest_res.get("tests_executed") is True
+            and pytest_res.get("tests_passed") is True
+            and not php_risks
+            and not llm_was_injected
+        ):
+            trace_ctx["model"] = "deterministic"
+            trace_ctx["input_tokens"] = 0
+            trace_ctx["output_tokens"] = 0
+            summary_str = pytest_res.get("summary") or "all tests passed"
+            return {
+                "result": {
+                    "status_str": "approved",
+                    "summary": f"Deterministic QA fast-path: {summary_str}.",
+                    "security_risks": [],
+                    "pytest_execution": pytest_res,
+                    "role": role_mode,
+                    "_usage": (0, 0),
+                }
+            }
 
         if role_mode == "qa_test_engineer" and pytest_res is not None:
             system = SystemMessage(
                 content=(
                     "You are the QA & Test Engineer. Evaluate the executed pytest results and source code for "
-                    "test coverage and quality. Return ONLY valid JSON matching this schema: "
+                    "test coverage and quality. Keep summary to 1-2 sentences and at most 5 concise findings. "
+                    "Return ONLY valid JSON matching this schema: "
                     '{"status_str": "approved", "summary": "QA test evaluation", "security_risks": ["finding 1"]}'
                 )
             )
@@ -230,14 +259,21 @@ def build_qa_security_graph(
                     "You are the AI Safety & Security Engineer. Evaluate the architecture report and source code for "
                     "security risks (injection, secret exposure, guardrails, data validation, and legacy PHP runtime "
                     "vulnerabilities such as CVE-2026-109618 / CVE-2026-109619). "
+                    "Keep summary to 1-2 sentences and list at most 5 concise risks. "
                     "status_str must be 'approved' or 'changes_requested'. Return ONLY valid JSON matching this schema: "
                     '{"status_str": "approved", "summary": "Security audit summary", "security_risks": ["risk 1"]}'
                 )
             )
 
-        content_prompt = f"Architecture Report:\n{json.dumps(state.get('architecture_report', {}), indent=2)}"
+        content_prompt = (
+            f"Architecture Report:\n"
+            f"{json.dumps(state.get('architecture_report', {}), separators=(',', ':'), ensure_ascii=False)}"
+        )
         if pytest_res is not None:
-            content_prompt += f"\n\nExecuted pytest result:\n{json.dumps(pytest_res, indent=2)}"
+            content_prompt += (
+                f"\n\nExecuted pytest result:\n"
+                f"{json.dumps(pytest_res, separators=(',', ':'), ensure_ascii=False)}"
+            )
         if state.get("source_snippet"):
             content_prompt += f"\n\nSource code sample:\n{state['source_snippet']}"
 
@@ -261,7 +297,6 @@ def build_qa_security_graph(
                 )
 
         # Deterministic PHP RCE guardrail (CVE-2026-109618 & CVE-2026-109619)
-        php_risks = detect_php_security_risks(state.get("source_snippet", ""), state.get("target_file", ""))
         if php_risks:
             report_dict["status_str"] = "changes_requested"
             existing_risks = list(report_dict.get("security_risks") or [])
@@ -386,7 +421,7 @@ def _run_qa_or_security(
         "agent": "qa_security_agent",
         "role": role_mode,
         "provider": settings.llm_provider if llm is None else "injected",
-        "model": settings.llm_model if llm is None else getattr(llm, "model", "mock"),
+        "model": ctx.get("model") or (settings.llm_model if llm is None else getattr(llm, "model", "mock")),
         "status": trace_status,
         "result_status": report.get("status_str"),
         "tools": ctx["tools"],

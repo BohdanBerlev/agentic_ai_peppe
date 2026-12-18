@@ -101,21 +101,48 @@ def get_chat_model(
             or reviewer_ctx
         )
 
+        default_predict = int(os.getenv("LLM_MAX_OUTPUT_TOKENS") or settings.llm_max_output_tokens)
+        planner_predict = int(
+            os.getenv("LLM_PLANNER_MAX_OUTPUT_TOKENS")
+            or settings.llm_planner_max_output_tokens
+            or default_predict
+        )
+        worker_predict = int(
+            os.getenv("LLM_WORKER_MAX_OUTPUT_TOKENS")
+            or settings.llm_worker_max_output_tokens
+            or default_predict
+        )
+        reviewer_predict = int(
+            os.getenv("LLM_REVIEWER_MAX_OUTPUT_TOKENS")
+            or settings.llm_reviewer_max_output_tokens
+            or default_predict
+        )
+        security_predict = int(
+            os.getenv("LLM_SECURITY_MAX_OUTPUT_TOKENS")
+            or settings.llm_security_max_output_tokens
+            or reviewer_predict
+        )
+
         if role == "worker":
             model_name = worker_model or settings.llm_model
             num_ctx = worker_ctx
+            num_predict = worker_predict
         elif role == "security":
             model_name = security_model or reviewer_model or worker_model or settings.llm_model
             num_ctx = security_ctx
+            num_predict = security_predict
         elif role == "reviewer":
             model_name = reviewer_model or worker_model or settings.llm_model
             num_ctx = reviewer_ctx
+            num_predict = reviewer_predict
         elif planner_model:
             model_name = planner_model
             num_ctx = planner_ctx
+            num_predict = planner_predict
         else:
             model_name = settings.llm_model
             num_ctx = default_ctx
+            num_predict = default_predict
 
         return ChatOllama(
             model=model_name,
@@ -123,7 +150,7 @@ def get_chat_model(
             temperature=settings.llm_temperature,
             client_kwargs={"timeout": settings.llm_timeout_seconds},
             num_ctx=num_ctx,
-            num_predict=settings.llm_max_output_tokens,
+            num_predict=num_predict,
             keep_alive=os.getenv("OLLAMA_KEEP_ALIVE") or settings.ollama_keep_alive,
             reasoning=False if json_mode and reasoning is None else reasoning,
             format="json" if json_mode else None,
