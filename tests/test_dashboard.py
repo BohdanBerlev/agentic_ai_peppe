@@ -167,4 +167,51 @@ def test_dashboard_feedback_enforces_session_scope_and_tenant_match() -> None:
     assert mismatch2.status_code == 422
 
 
+def test_dashboard_dynamically_discovers_new_github_client_repo(monkeypatch) -> None:
+    """New customer repos created on GitHub (client-04-*) must appear dynamically in payload, costs, and sync endpoint."""
+    from src.observability import dashboard as dash
+
+    fake_gh_repos = [
+        {
+            "project_id": "client-04",
+            "customer": "Nova Logistics",
+            "checkout_dir": "client-04-nova-logistics",
+            "repository": "Vanitas50/client-04-nova-logistics",
+            "github_url": "https://github.com/Vanitas50/client-04-nova-logistics",
+            "default_branch": "main",
+            "updated_at": "2026-12-18T17:00:00Z",
+            "description": "Nova Logistics client repo",
+            "source": "github",
+            "github_synced": True,
+        }
+    ]
+    monkeypatch.setattr(dash, "_fetch_github_client_repos", lambda *args, **kwargs: list(fake_gh_repos))
+
+    payload = dash.collect_dashboard_payload(include_github=True, force_github_refresh=True)
+    assert "client-04" in payload["projects"]
+    c4 = payload["projects"]["client-04"]
+    assert c4["customer"] == "Nova Logistics"
+    assert c4["source"] == "github"
+    assert c4["github_url"] == "https://github.com/Vanitas50/client-04-nova-logistics"
+    assert "client-04" in payload["costs"]["by_project"]
+    assert "client-04" in payload["requirements_by_project"]
+
+    test_app = FastAPI()
+    test_app.include_router(dashboard_router)
+    client = TestClient(test_app)
+
+    sync_res = client.post("/api/dashboard/sync-github")
+    assert sync_res.status_code == 200
+    sync_body = sync_res.json()
+    assert sync_body["status"] == "ok"
+    assert "client-04" in sync_body["new_from_github"]
+    assert "client-04" in sync_body["projects"]
+
+    html_res = client.get("/dashboard")
+    assert html_res.status_code == 200
+    assert "populateClientSelects" in html_res.text
+    assert "btnSyncGithub" in html_res.text
+    assert "client-04-nova-logistics" in html_res.text
+
+
 

@@ -148,7 +148,15 @@ def discover_project_outputs() -> list[dict[str, Any]]:
 
     # C. Scan client-* folders or root directories matching projects
     for path in REPO_ROOT.iterdir():
-        if path.is_dir() and (path.name.startswith('client-') or (path / 'app.py').exists() or (path / 'index.html').exists()):
+        try:
+            is_candidate = path.is_dir() and (
+                path.name.startswith('client-')
+                or _safe_exists(path / 'app.py')
+                or _safe_exists(path / 'index.html')
+            )
+        except OSError:
+            continue
+        if is_candidate:
             pid = path.name
             if pid in seen_projects or path.resolve() in seen_dirs or pid.startswith('.') or pid in {'src', 'tests', 'evidence', 'task sheets', '__pycache__'}:
                 continue
@@ -160,11 +168,18 @@ def discover_project_outputs() -> list[dict[str, Any]]:
     return outputs
 
 
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
 def _build_output_record(outputs_list, pid, customer, target_dir, session, task_id, workflow_id, status):
     target_dir = Path(target_dir)
-    has_app_py = (target_dir / 'app.py').exists()
-    has_app_main_py = (target_dir / 'app' / 'main.py').exists()
-    has_index_html = (target_dir / 'index.html').exists()
+    has_app_py = _safe_exists(target_dir / 'app.py')
+    has_app_main_py = _safe_exists(target_dir / 'app' / 'main.py')
+    has_index_html = _safe_exists(target_dir / 'index.html')
 
     if has_app_py or has_app_main_py:
         output_type = 'web_app'
@@ -179,22 +194,28 @@ def _build_output_record(outputs_list, pid, customer, target_dir, session, task_
         launch_command = 'Direkte HTML-Vorschau'
     else:
         output_type = 'library_cli'
-        entry_file = 'main.py' if (target_dir / 'main.py').exists() else 'README.md'
+        entry_file = 'main.py' if _safe_exists(target_dir / 'main.py') else 'README.md'
         preview_url = None
         launch_command = 'CLI / Library'
 
-    has_tests = any(target_dir.glob('test_*.py')) or any(target_dir.glob('tests/test_*.py'))
+    try:
+        has_tests = any(target_dir.glob('test_*.py')) or any(target_dir.glob('tests/test_*.py'))
+    except OSError:
+        has_tests = False
 
     files = []
-    if target_dir.exists():
-        for p in target_dir.rglob('*'):
-            if p.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in p.parts):
-                try:
-                    files.append(str(p.relative_to(target_dir)))
-                except Exception:
-                    pass
-                if len(files) >= 25:
-                    break
+    if _safe_exists(target_dir):
+        try:
+            for p in target_dir.rglob('*'):
+                if p.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in p.parts):
+                    try:
+                        files.append(str(p.relative_to(target_dir)))
+                    except Exception:
+                        pass
+                    if len(files) >= 25:
+                        break
+        except OSError:
+            pass
 
     # Check running state
     running = False

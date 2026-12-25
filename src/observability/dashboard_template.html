@@ -586,12 +586,10 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
     <div id='controls'>
       <select id="clientSelect" class='run-select'>
         <option value='all'>Alle Kunden</option>
-        <option value='client-03'>client-03 · HarborFlow HF-V1</option>
-        <option value='client-02'>client-02 · HansePack HP-V2</option>
-        <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
       </select>
       <select id="sessionSelect" class='run-select'><option value='all'>Alle Sessions</option></select>
       <select id='runSelect' class='run-select'></select>
+      <button id='btnSyncGithub' type='button' class='run-select' style='cursor:pointer; border-color:rgba(6,182,212,0.5); color:var(--accent);' title='Kunden-Repositories live von GitHub synchronisieren'>🔄 GitHub Sync</button>
     </div>
   </header>
 
@@ -727,23 +725,11 @@ tr:hover td { background: rgba(56, 189, 248, 0.03); }
         <div style='display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;'>
           <div style='display:flex; flex-direction:column; gap:6px;'>
             <label style='font-size:12px; color:var(--text-muted);'>Mandant / Projekt</label>
-            <select id='fbProjectSelect' class='run-select'>
-              <option value='client-03'>client-03 · HarborFlow HF-V1</option>
-              <option value='client-02'>client-02 · HansePack HP-V2</option>
-              <option value='client-01'>client-01 · Nordwerk Industrie-Service</option>
-            </select>
+            <select id='fbProjectSelect' class='run-select'></select>
           </div>
           <div style='display:flex; flex-direction:column; gap:6px;'>
             <label style='font-size:12px; color:var(--text-muted);'>Session</label>
-            <select id='fbSessionSelect' class='run-select'>
-              <option value='session-09'>session-09</option>
-              <option value='session-08'>session-08</option>
-              <option value='session-07'>session-07</option>
-              <option value='session-06'>session-06</option>
-              <option value='session-05'>session-05</option>
-              <option value='session-04'>session-04</option>
-              <option value='session-03'>session-03</option>
-            </select>
+            <select id='fbSessionSelect' class='run-select'></select>
           </div>
           <div style='display:flex; flex-direction:column; gap:6px;'>
             <label style='font-size:12px; color:var(--text-muted);'>Task-ID</label>
@@ -1094,7 +1080,7 @@ function renderMapping() {
   if (clientVal === 'all') {
     Object.values(reqsMap).forEach(arr => reqs.push(...arr));
   } else {
-    reqs = reqsMap[clientVal] || reqsMap['client-01'] || DATA.requirements_mapping || [];
+    reqs = Object.prototype.hasOwnProperty.call(reqsMap, clientVal) ? (reqsMap[clientVal] || []) : [];
   }
   if (sessionVal !== 'all') {
     reqs = reqs.filter(r => r.session === sessionVal);
@@ -1749,7 +1735,82 @@ function submitInstructorFeedback() {
   });
 }
 
+function populateClientSelects() {
+  const projects = DATA.projects || {};
+  const pids = Object.keys(projects).sort((a, b) => b.localeCompare(a));
+
+  const mainSel = document.getElementById('clientSelect');
+  if (mainSel) {
+    const prev = mainSel.value || 'all';
+    mainSel.innerHTML = "<option value='all'>Alle Kunden (" + pids.length + ")</option>";
+    pids.forEach(pid => {
+      const p = projects[pid] || {};
+      const badge = p.source === 'github' && !p.local_checkout_exists ? ' [GitHub]' : '';
+      const opt = document.createElement('option');
+      opt.value = pid;
+      opt.textContent = `${pid} · ${p.customer || pid}${badge}`;
+      mainSel.appendChild(opt);
+    });
+    if (prev === 'all' || projects[prev]) mainSel.value = prev;
+  }
+
+  const fbProj = document.getElementById('fbProjectSelect');
+  if (fbProj) {
+    const prevFb = fbProj.value;
+    fbProj.innerHTML = '';
+    pids.forEach(pid => {
+      const p = projects[pid] || {};
+      const opt = document.createElement('option');
+      opt.value = pid;
+      opt.textContent = `${pid} · ${p.customer || pid}`;
+      fbProj.appendChild(opt);
+    });
+    if (prevFb && projects[prevFb]) fbProj.value = prevFb;
+  }
+
+  const fbSess = document.getElementById('fbSessionSelect');
+  if (fbSess) {
+    const prevSess = fbSess.value;
+    fbSess.innerHTML = '';
+    (DATA.sessions || []).forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.session_id;
+      opt.textContent = s.session_id;
+      fbSess.appendChild(opt);
+    });
+    if (prevSess) fbSess.value = prevSess;
+  }
+}
+
+async function syncGithubRepos() {
+  const btn = document.getElementById('btnSyncGithub');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Sync...'; }
+  try {
+    const res = await fetch('/api/dashboard/data?refresh_github=true');
+    if (res.ok) {
+      const newData = await res.json();
+      Object.assign(DATA, newData);
+      populateClientSelects();
+      populateSessionSelect();
+      populateRunSelect();
+      renderOverview();
+      renderMapping();
+      renderWorkflow();
+      renderCosts();
+      renderExperiment();
+    }
+  } catch (e) {
+    console.warn('GitHub sync unavailable in static/offline mode:', e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 GitHub Sync'; }
+  }
+}
+
+const syncBtn = document.getElementById('btnSyncGithub');
+if (syncBtn) syncBtn.onclick = syncGithubRepos;
+
 // Initial boot
+populateClientSelects();
 populateSessionSelect();
 populateRunSelect();
 setActiveTab('overview');

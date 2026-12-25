@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,9 @@ router.include_router(io_router)
 
 _FEEDBACK_JOBS: dict[str, dict[str, Any]] = {}
 _FEEDBACK_LOCK = threading.Lock()
+_GITHUB_CACHE_LOCK = threading.Lock()
+_GITHUB_CACHE: dict[str, Any] = {'fetched_at': 0.0, 'repos': [], 'owners': [], 'error': None}
+_GITHUB_CACHE_TTL_SECONDS = 60.0
 
 SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
     'session-03': {'project_id': 'client-01', 'base_ref': 'd140f26', 'allowed_files': ['index.html', 'styles.css', 'test_website.py'], 'test_targets': ['test_website.py']},
@@ -43,11 +48,247 @@ SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
     'session-09': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'tests/test_hf_v1.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']}
 }
 
+_KNOWN_SESSION_LABELS: dict[str, tuple[str, str]] = {
+    'session-09': ('Session 09: HarborFlow HF-V1 Vertical Slice', 'client-03'),
+    'session-08': ('Session 08: HansePack CR-02 & Final Handover', 'client-02'),
+    'session-07': ('Session 07: HansePack Web-UI & Fault-Injection', 'client-02'),
+    'session-06': ('Session 06: HansePack V1 Quotation Engine', 'client-02'),
+    'session-05': ('Session 05: Nordwerk Change Request & Security', 'client-01'),
+    'session-04': ('Session 04: Nordwerk Erweiterung & Contact', 'client-01'),
+    'session-03': ('Session 03: Nordwerk Website-Basis & Layout', 'client-01'),
+}
+
+
+def _discover_github_owners() -> list[str]:
+    """Return configured GitHub owners/orgs for dynamic client repo discovery."""
+    env_owners = os.getenv('DASHBOARD_GITHUB_OWNERS', '').strip()
+    if env_owners:
+        return [o.strip() for o in env_owners.split(',') if o.strip()]
+    owners: list[str] = []
+    for cfg in PROJECTS.values():
+        if '/' in cfg.repository:
+            owner = cfg.repository.split('/', 1)[0].strip()
+            if owner and owner not in owners:
+                owners.append(owner)
+    extra_org = os.getenv('GITHUB_ORG', '').strip()
+    if extra_org and extra_org not in owners:
+        owners.append(extra_org)
+    return owners
+
+
+def _extract_project_id_and_customer(repo_name: str, description: str = '') -> tuple[str, str]:
+    """Derive canonical project_id (e.g. client-04) and human-readable customer name from a repo name."""
+    low = repo_name.strip().lower()
+    m = re.match(r'^(client-\d+)(?:[-_](.+))?$', low)
+    if m:
+        pid = m.group(1)
+        slug = m.group(2) or ''
+        customer = ' '.join(part.capitalize() for part in re.split(r'[-_]+', slug) if part) or pid.upper()
+        return pid, customer
+    pid = re.sub(r'[^a-z0-9_-]+', '-', low).strip('-')[:32] or 'client-custom'
+    customer = description.strip()[:48] if description and description.strip() else repo_name
+    return pid, customer
+
+
+def _extract_git_remote_repo(folder: Path) -> str:
+    """Read owner/repo from a local checkout's .git/config if accessible."""
+    git_cfg = folder / '.git' / 'config'
+    try:
+        if git_cfg.is_file():
+            text = git_cfg.read_text(encoding='utf-8', errors='ignore')
+            m = re.search(r'github\.com[:/]([^/\s]+/[^/\s.]+?)(?:\.git)?\s*$', text, re.MULTILINE)
+            if m:
+                return m.group(1)
+    except Exception:
+        pass
+    return ''
+
+
+def _fetch_github_client_repos(owners: list[str] | None = None, *, force_refresh: bool = False) -> list[dict[str, Any]]:
+    """Query GitHub API for customer repos (client-* or topic agentic-client) with 60s TTL cache and offline fallback."""
+    if os.getenv('DASHBOARD_DISABLE_GITHUB_SYNC', '').lower() in ('1', 'true', 'yes'):
+        return []
+    target_owners = owners if owners is not None else _discover_github_owners()
+    if not target_owners:
+        return []
+
+    now = time.time()
+    with _GITHUB_CACHE_LOCK:
+        if (
+            not force_refresh
+            and _GITHUB_CACHE['owners'] == target_owners
+            and (now - float(_GITHUB_CACHE['fetched_at'])) < _GITHUB_CACHE_TTL_SECONDS
+        ):
+            return list(_GITHUB_CACHE['repos'])
+
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'PepeGroup-Agentic-Dashboard'}
+    token = os.getenv('GITHUB_TOKEN') or os.getenv('GH_TOKEN') or ''
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+
+    discovered: list[dict[str, Any]] = []
+    last_error: str | None = None
+    try:
+        import httpx
+
+        for owner in target_owners:
+            try:
+                resp = httpx.get(
+                    f'https://api.github.com/users/{owner}/repos?per_page=100&sort=updated',
+                    headers=headers,
+                    timeout=3.0,
+                )
+                if resp.status_code != 200:
+                    last_error = f'GitHub API {owner}: HTTP {resp.status_code}'
+                    continue
+                for repo in resp.json() or []:
+                    if not isinstance(repo, dict) or repo.get('archived'):
+                        continue
+                    rname = str(repo.get('name') or '')
+                    topics = [str(t).lower() for t in (repo.get('topics') or [])]
+                    is_client_repo = (
+                        bool(re.match(r'^client-\d+', rname.lower()))
+                        or 'agentic-client' in topics
+                        or 'pepegroup-client' in topics
+                    )
+                    if not is_client_repo:
+                        continue
+                    pid, customer = _extract_project_id_and_customer(rname, str(repo.get('description') or ''))
+                    discovered.append({
+                        'project_id': pid,
+                        'customer': customer,
+                        'checkout_dir': rname,
+                        'repository': str(repo.get('full_name') or f'{owner}/{rname}'),
+                        'github_url': str(repo.get('html_url') or f'https://github.com/{owner}/{rname}'),
+                        'default_branch': str(repo.get('default_branch') or 'main'),
+                        'updated_at': str(repo.get('updated_at') or ''),
+                        'description': str(repo.get('description') or ''),
+                        'source': 'github',
+                        'github_synced': True,
+                    })
+            except Exception as exc:
+                last_error = f'{owner}: {exc}'
+    except Exception as exc:
+        last_error = str(exc)
+
+    with _GITHUB_CACHE_LOCK:
+        _GITHUB_CACHE['fetched_at'] = time.time()
+        _GITHUB_CACHE['owners'] = list(target_owners)
+        _GITHUB_CACHE['repos'] = list(discovered)
+        _GITHUB_CACHE['error'] = last_error
+    return discovered
+
+
+def discover_all_projects(*, include_github: bool = True, force_refresh: bool = False) -> dict[str, dict[str, Any]]:
+    """Dynamically merge registered projects (src/projects.py), local client-* checkouts, and GitHub client repos."""
+    projects: dict[str, dict[str, Any]] = {}
+
+    # 1. Registered baseline from src/projects.py
+    for pid, cfg in PROJECTS.items():
+        local_exists = False
+        try:
+            local_exists = (REPO_ROOT / cfg.checkout_dir).exists()
+        except Exception:
+            local_exists = False
+        projects[pid] = {
+            'project_id': cfg.project_id,
+            'customer': cfg.customer,
+            'checkout_dir': cfg.checkout_dir,
+            'repository': cfg.repository,
+            'github_url': f'https://github.com/{cfg.repository}' if cfg.repository else '',
+            'default_test_targets': list(cfg.default_test_targets),
+            'source': 'registered',
+            'local_checkout_exists': local_exists,
+            'github_synced': False,
+        }
+
+    # 2. Local client-* directories / junctions not yet in PROJECTS
+    try:
+        for entry in sorted(REPO_ROOT.iterdir(), key=lambda p: p.name.lower()):
+            if not re.match(r'^client-\d+', entry.name.lower()):
+                continue
+            try:
+                if not entry.is_dir():
+                    continue
+            except OSError:
+                continue
+            pid, customer = _extract_project_id_and_customer(entry.name)
+            if pid not in projects:
+                remote_repo = _extract_git_remote_repo(entry)
+                projects[pid] = {
+                    'project_id': pid,
+                    'customer': customer,
+                    'checkout_dir': entry.name,
+                    'repository': remote_repo or entry.name,
+                    'github_url': f'https://github.com/{remote_repo}' if remote_repo else '',
+                    'default_test_targets': [],
+                    'source': 'local',
+                    'local_checkout_exists': True,
+                    'github_synced': False,
+                }
+    except Exception:
+        pass
+
+    # 3. Live GitHub client repositories
+    if include_github:
+        repo_to_pid = {
+            str(p.get('repository') or '').lower(): pid
+            for pid, p in projects.items()
+            if p.get('repository')
+        }
+        for gh in _fetch_github_client_repos(force_refresh=force_refresh):
+            gh_repo_low = gh['repository'].lower()
+            existing_pid = repo_to_pid.get(gh_repo_low) or (gh['project_id'] if gh['project_id'] in projects else None)
+            if existing_pid:
+                projects[existing_pid]['github_url'] = gh['github_url']
+                projects[existing_pid]['default_branch'] = gh.get('default_branch', 'main')
+                projects[existing_pid]['updated_at'] = gh.get('updated_at', '')
+                projects[existing_pid]['github_synced'] = True
+            else:
+                pid = gh['project_id']
+                local_exists = False
+                try:
+                    local_exists = (REPO_ROOT / gh['checkout_dir']).exists()
+                except Exception:
+                    local_exists = False
+                projects[pid] = {
+                    'project_id': pid,
+                    'customer': gh['customer'],
+                    'checkout_dir': gh['checkout_dir'],
+                    'repository': gh['repository'],
+                    'github_url': gh['github_url'],
+                    'default_branch': gh.get('default_branch', 'main'),
+                    'updated_at': gh.get('updated_at', ''),
+                    'description': gh.get('description', ''),
+                    'default_test_targets': [],
+                    'source': 'github',
+                    'local_checkout_exists': local_exists,
+                    'github_synced': True,
+                }
+                repo_to_pid[gh_repo_low] = pid
+
+    return projects
+
+
+def _discover_sessions() -> list[str]:
+    """Dynamically discover all session-XX identifiers across evidence/, task sheets/, and docs/runs/."""
+    found: set[str] = {'session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09'}
+    for base in (REPO_ROOT / 'evidence', REPO_ROOT / 'task sheets', REPO_ROOT / 'docs' / 'runs'):
+        if not base.exists():
+            continue
+        try:
+            for item in base.iterdir():
+                if item.is_dir() and re.fullmatch(r'session-\d{2}', item.name):
+                    found.add(item.name)
+        except OSError:
+            pass
+    return sorted(found)
+
 # --- Task Sheet & Evaluation Rubric Parsing ---
 
 def _load_task_sheet_mappings(by_session_task: dict[str, list[dict[str, Any]]], runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Dynamically parse task sheets and evaluation rubrics per session ('session-03' through 'session-09'+)."""
-    sessions = ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09')
+    """Dynamically parse task sheets and evaluation rubrics across all discovered sessions."""
+    sessions = tuple(_discover_sessions())
     task_sheets_dir_03_05 = REPO_ROOT / 'task sheets' / 'session-03-05'
     task_sheets_dir_06_08 = REPO_ROOT / 'task sheets' / 'session-06-08'
     evidence_dir = REPO_ROOT / 'evidence'
@@ -434,11 +675,18 @@ def _load_workflow_runs(max_runs: int = 150) -> list[dict[str, Any]]:
 
 # --- Cost Analytics ---
 
-def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Read costs/usage.csv; compute session mapping, by_session_task, project split, by_session, by_category, by_actor_type, by_session_actor, grand_total, planned budget, optimization curve, and recent entries with precise model regex extraction."""
+def _load_cost_analytics(
+    runs: list[dict[str, Any]] | None = None,
+    projects: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Read costs/usage.csv; compute dynamic session/project cost analytics across all discovered clients & sessions."""
     costs_file = REPO_ROOT / 'costs' / 'usage.csv'
-    by_project = {'client-01': {'total': 0.0}, 'client-02': {'total': 0.0}, 'client-03': {'total': 0.0}}
-    by_session = {'session-03': 0.0, 'session-04': 0.0, 'session-05': 0.0, 'session-06': 0.0, 'session-07': 0.0, 'session-08': 0.0, 'session-09': 0.0}
+    discovered_projects = projects if projects is not None else discover_all_projects(include_github=False)
+    discovered_sessions = _discover_sessions()
+    by_project: dict[str, dict[str, float]] = {pid: {'total': 0.0} for pid in discovered_projects}
+    for base_pid in ('client-01', 'client-02', 'client-03'):
+        by_project.setdefault(base_pid, {'total': 0.0})
+    by_session: dict[str, float] = {s: 0.0 for s in discovered_sessions}
     by_category = {
         'Kundenlieferung & Review': 0.0,
         'Experiment R-02': 0.0,
@@ -447,13 +695,8 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
     }
     by_actor_type = {'human': 0.0, 'agent': 0.0, 'ci': 0.0}
     by_session_actor: dict[str, dict[str, float]] = {
-        'session-03': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-04': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-05': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-06': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-07': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-08': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0},
-        'session-09': {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0}
+        s: {'human': 0.0, 'agent': 0.0, 'ci': 0.0, 'total': 0.0}
+        for s in discovered_sessions
     }
     grand_total_t6_t8 = 0.0
     recent_entries = []
@@ -617,11 +860,10 @@ def _load_cost_analytics(runs: list[dict[str, Any]] | None = None) -> dict[str, 
     
     return {
         'by_project': {
-            'client-01': {'total': round(by_project['client-01']['total'], 2)},
-            'client-02': {'total': round(by_project['client-02']['total'], 2)},
-            'client-03': {'total': round(by_project['client-03']['total'], 2)}
+            pid: {'total': round(pdata['total'], 2)}
+            for pid, pdata in by_project.items()
         },
-        'by_session': {k: round(v, 2) for k, v in by_session.items() if k in ('session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09')},
+        'by_session': {k: round(v, 2) for k, v in sorted(by_session.items())},
         'by_category': {k: round(v, 2) for k, v in by_category.items()},
         'by_actor_type': {k: round(v, 2) for k, v in by_actor_type.items()},
         'by_session_actor': {
@@ -793,40 +1035,73 @@ def _safe_load_json(file_path: Path) -> Any:
             pass
     return {}
 
-def collect_dashboard_payload() -> dict[str, Any]:
-    """Collect all dashboard data into a single payload dictionary including real JSON manifests and task sheet mappings."""
+def collect_dashboard_payload(*, include_github: bool = True, force_github_refresh: bool = False) -> dict[str, Any]:
+    """Collect all dashboard data dynamically including registered, local, and GitHub-discovered client repos."""
     release_tag = 'HP-V2-v1.0'
     release_commit = '9b0ea3e'
     
+    all_projects = discover_all_projects(include_github=include_github, force_refresh=force_github_refresh)
     runs = _load_workflow_runs()
-    costs = _load_cost_analytics(runs)
+    costs = _load_cost_analytics(runs, projects=all_projects)
     by_session_task = costs.get('by_session_task', {})
     
     req_mappings = _build_requirement_mappings(by_session_task)
     nordwerk_reqs = _build_nordwerk_mappings(by_session_task)
     
-    # Dynamic task sheet mappings
+    # Dynamic task sheet mappings across all discovered sessions
     task_sheet_mappings = _load_task_sheet_mappings(by_session_task, runs)
+    discovered_sessions = _discover_sessions()
     
-    # Requirements grouped by session
-    requirements_by_session = {
+    # Dynamic sessions metadata (newest first)
+    sessions_metadata: list[dict[str, str]] = []
+    for sess_id in reversed(discovered_sessions):
+        if sess_id in _KNOWN_SESSION_LABELS:
+            label, pid = _KNOWN_SESSION_LABELS[sess_id]
+        else:
+            # Infer project_id from runs in this session or latest discovered client
+            sess_run_pids = [r.get('project_id') for r in runs if r.get('session') == sess_id and r.get('project_id')]
+            pid = str(sess_run_pids[0]) if sess_run_pids else sorted(all_projects.keys())[-1]
+            cust_name = all_projects.get(pid, {}).get('customer', pid)
+            num = sess_id.split('-')[1] if '-' in sess_id else sess_id
+            label = f'Session {num}: {cust_name}'
+        sessions_metadata.append({'session_id': sess_id, 'label': label, 'project_id': pid})
+
+    # Dynamic requirements grouped by session and project
+    requirements_by_session: dict[str, list[dict[str, Any]]] = {
         'session-03': [r for r in nordwerk_reqs if r.get('session') == 'session-03'],
         'session-04': [r for r in nordwerk_reqs if r.get('session') == 'session-04'],
         'session-05': [r for r in nordwerk_reqs if r.get('session') == 'session-05'],
         'session-06': [r for r in req_mappings if r.get('session') == 'session-06'],
         'session-07': [r for r in req_mappings if r.get('session') == 'session-07'],
-        'session-08': [r for r in req_mappings if r.get('session') == 'session-08']
+        'session-08': [r for r in req_mappings if r.get('session') == 'session-08'],
     }
-    
-    sessions_metadata = [
-        {'session_id': 'session-09', 'label': 'Session 09: HarborFlow HF-V1 Vertical Slice', 'project_id': 'client-03'},
-        {'session_id': 'session-08', 'label': 'Session 08: HansePack CR-02 & Final Handover', 'project_id': 'client-02'},
-        {'session_id': 'session-07', 'label': 'Session 07: HansePack Web-UI & Fault-Injection', 'project_id': 'client-02'},
-        {'session_id': 'session-06', 'label': 'Session 06: HansePack V1 Quotation Engine', 'project_id': 'client-02'},
-        {'session_id': 'session-05', 'label': 'Session 05: Nordwerk Change Request & Security', 'project_id': 'client-01'},
-        {'session_id': 'session-04', 'label': 'Session 04: Nordwerk Erweiterung & Contact', 'project_id': 'client-01'},
-        {'session_id': 'session-03', 'label': 'Session 03: Nordwerk Website-Basis & Layout', 'project_id': 'client-01'}
-    ]
+    requirements_by_project: dict[str, list[dict[str, Any]]] = {
+        'client-01': nordwerk_reqs,
+        'client-02': req_mappings,
+    }
+    for sess_meta in sessions_metadata:
+        s_id = sess_meta['session_id']
+        pid = sess_meta['project_id']
+        if s_id not in requirements_by_session:
+            tsm = task_sheet_mappings.get(s_id) or {}
+            dyn_reqs = [
+                {
+                    'id': item.get('code', f'{s_id}-{idx+1}'),
+                    'session': s_id,
+                    'title': item.get('criterion', ''),
+                    'status': item.get('status', 'erfuellt'),
+                    'our_solution': f"Dynamisch erkannt aus Bewertungsraster ({s_id}).",
+                    'files': [],
+                    'client': pid,
+                }
+                for idx, item in enumerate(tsm.get('rubric_items') or [])
+            ]
+            requirements_by_session[s_id] = dyn_reqs
+        requirements_by_project.setdefault(pid, [])
+        if pid not in ('client-01', 'client-02'):
+            requirements_by_project[pid].extend(requirements_by_session.get(s_id, []))
+    for pid in all_projects:
+        requirements_by_project.setdefault(pid, [])
     
     # Load real JSON manifests
     manifest_dir = REPO_ROOT
@@ -860,21 +1135,16 @@ def collect_dashboard_payload() -> dict[str, Any]:
             'tests_summary': tests_summary_str,
             'active_roles': active_roles
         },
-        'projects': {
-            pid: {
-                'project_id': cfg.project_id,
-                'customer': cfg.customer,
-                'checkout_dir': cfg.checkout_dir,
-                'repository': cfg.repository,
-                'default_test_targets': list(cfg.default_test_targets)
-            }
-            for pid, cfg in PROJECTS.items()
+        'projects': all_projects,
+        'github_sync': {
+            'owners': _discover_github_owners(),
+            'synced_count': sum(1 for p in all_projects.values() if p.get('github_synced')),
+            'github_only_count': sum(1 for p in all_projects.values() if p.get('source') == 'github'),
+            'last_synced_at': _GITHUB_CACHE.get('fetched_at') or 0.0,
+            'error': _GITHUB_CACHE.get('error'),
         },
         'requirements_mapping': req_mappings,
-        'requirements_by_project': {
-            'client-01': nordwerk_reqs,
-            'client-02': req_mappings
-        },
+        'requirements_by_project': requirements_by_project,
         'requirements_by_session': requirements_by_session,
         'sessions': sessions_metadata,
         'runs': runs,
@@ -1126,10 +1396,24 @@ async def answer_dashboard_question(
 # --- FastAPI Routes ---
 
 @router.get('/api/dashboard/data')
-async def get_dashboard_data() -> JSONResponse:
-    """Return dashboard data as JSON."""
-    payload = collect_dashboard_payload()
+async def get_dashboard_data(refresh_github: bool = False) -> JSONResponse:
+    """Return dashboard data as JSON (optionally forcing a fresh GitHub repo sync)."""
+    payload = collect_dashboard_payload(force_github_refresh=refresh_github)
     return JSONResponse(content=payload)
+
+
+@router.post('/api/dashboard/sync-github')
+async def post_dashboard_sync_github() -> JSONResponse:
+    """Force-refresh customer repositories from GitHub and return updated project registry."""
+    projects = discover_all_projects(include_github=True, force_refresh=True)
+    return JSONResponse(content={
+        'status': 'ok',
+        'projects': projects,
+        'github_repos_found': sum(1 for p in projects.values() if p.get('github_synced')),
+        'new_from_github': [pid for pid, p in projects.items() if p.get('source') == 'github'],
+        'owners': _discover_github_owners(),
+        'error': _GITHUB_CACHE.get('error'),
+    })
 
 @router.get('/dashboard')
 async def get_dashboard_html() -> HTMLResponse:
