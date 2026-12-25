@@ -45,10 +45,16 @@ SESSION_SCOPE_MAP: dict[str, dict[str, Any]] = {
     'session-06': {'project_id': 'client-02', 'base_ref': '5e7aa52', 'allowed_files': ['quotation.py', 'test_quotation.py'], 'test_targets': ['test_quotation.py']},
     'session-07': {'project_id': 'client-02', 'base_ref': 'dfb7604', 'allowed_files': ['app.py', 'static/index.html', 'test_api_webui.py'], 'test_targets': ['test_api_webui.py', 'test_quotation.py']},
     'session-08': {'project_id': 'client-02', 'base_ref': 'HEAD', 'allowed_files': ['quotation.py', 'app.py', 'static/index.html', 'test_quotation.py', 'test_api_webui.py', 'HANDOVER_HP_V2.md'], 'test_targets': ['test_quotation.py', 'test_api_webui.py']},
-    'session-09': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'tests/test_hf_v1.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']}
+    'session-09': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'app/service.py', 'app/importer.py', 'tests/test_hf_v1.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']},
+    'session-10': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'app/service.py', 'app/storage.py', 'app/importer.py', 'app/static/index.html', 'tests/test_hf_v1.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']},
+    'session-11': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'app/service.py', 'app/storage.py', 'app/importer.py', 'app/static/index.html', 'tests/test_hf_v1.py', 'tests/test_hf_v2.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']},
+    'session-12': {'project_id': 'client-03', 'base_ref': 'HEAD', 'allowed_files': ['app/main.py', 'app/service.py', 'app/storage.py', 'app/importer.py', 'app/static/index.html', 'tests/test_hf_v1.py', 'tests/test_hf_v2.py', 'README.md'], 'test_targets': ['tests/test_hf_v1.py']}
 }
 
 _KNOWN_SESSION_LABELS: dict[str, tuple[str, str]] = {
+    'session-12': ('Session 12: HarborFlow Live-Challenge & Handover', 'client-03'),
+    'session-11': ('Session 11: HarborFlow CR-03 (HF-V2) & Experiment', 'client-03'),
+    'session-10': ('Session 10: HarborFlow Persistenz, UI & Audit', 'client-03'),
     'session-09': ('Session 09: HarborFlow HF-V1 Vertical Slice', 'client-03'),
     'session-08': ('Session 08: HansePack CR-02 & Final Handover', 'client-02'),
     'session-07': ('Session 07: HansePack Web-UI & Fault-Injection', 'client-02'),
@@ -272,7 +278,7 @@ def discover_all_projects(*, include_github: bool = True, force_refresh: bool = 
 
 def _discover_sessions() -> list[str]:
     """Dynamically discover all session-XX identifiers across evidence/, task sheets/, and docs/runs/."""
-    found: set[str] = {'session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09'}
+    found: set[str] = {'session-03', 'session-04', 'session-05', 'session-06', 'session-07', 'session-08', 'session-09', 'session-10', 'session-11', 'session-12'}
     for base in (REPO_ROOT / 'evidence', REPO_ROOT / 'task sheets', REPO_ROOT / 'docs' / 'runs'):
         if not base.exists():
             continue
@@ -702,15 +708,7 @@ def _load_cost_analytics(
     recent_entries = []
     
     # Raw task-level aggregation by session: session_id -> {task_id: {'credits': float, 'entries': int, 'actor_types': set, 'project_id': str}}
-    session_task_raw: dict[str, dict[str, dict[str, Any]]] = {
-        'session-03': {},
-        'session-04': {},
-        'session-05': {},
-        'session-06': {},
-        'session-07': {},
-        'session-08': {},
-        'session-09': {}
-    }
+    session_task_raw: dict[str, dict[str, dict[str, Any]]] = {s: {} for s in discovered_sessions}
     
     if costs_file.exists():
         try:
@@ -745,6 +743,15 @@ def _load_cost_analytics(
                     elif '2026-11-19' <= dt <= '2026-11-25':
                         session_id = 'session-07'
                         pid = 'client-02'
+                    elif '2027-01-13' <= dt or 'HF-T12' in (row.get('task_id') or '').upper():
+                        session_id = 'session-12'
+                        pid = 'client-03'
+                    elif '2026-12-23' <= dt <= '2027-01-12' or 'HF-T11' in (row.get('task_id') or '').upper() or 'CR-03' in (row.get('task_id') or '').upper():
+                        session_id = 'session-11'
+                        pid = 'client-03'
+                    elif '2026-12-16' <= dt <= '2026-12-22' or 'HF-T10' in (row.get('task_id') or '').upper():
+                        session_id = 'session-10'
+                        pid = 'client-03'
                     elif '2026-12-07' <= dt or 'HF-' in (row.get('task_id') or '').upper() or 'client-03' in (row.get('notes') or '').lower() or 'harborflow' in (row.get('notes') or '').lower():
                         session_id = 'session-09'
                         pid = 'client-03'
