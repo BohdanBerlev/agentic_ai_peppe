@@ -25,7 +25,8 @@ def _snapshot(root: Path) -> dict[str, str]:
 
 
 @pytest.fixture
-def three_checkouts(tmp_path: Path) -> tuple[Path, Path, Path]:
+def three_checkouts(tmp_path: Path, monkeypatch) -> tuple[Path, Path, Path]:
+    monkeypatch.setattr('src.projects.REPO_ROOT', tmp_path)
     nw = tmp_path / "client-01-website"
     nw.mkdir(parents=True)
     (nw / "index.html").write_text("<html><body>Nordwerk</body></html>", encoding="utf-8")
@@ -38,6 +39,23 @@ def three_checkouts(tmp_path: Path) -> tuple[Path, Path, Path]:
     (hf / "app").mkdir(parents=True)
     (hf / "app" / "main.py").write_text("# HarborFlow\n", encoding="utf-8")
     return nw, hp, hf
+
+
+def test_rogue_dir_with_client_03_name_rejected(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr('src.projects.REPO_ROOT', tmp_path)
+    rogue = tmp_path / "rogue-client-03-copy"
+    rogue.mkdir(parents=True)
+    with pytest.raises(ValueError, match="Project isolation violation"):
+        assert_target_belongs_to_project("client-01", str(rogue))
+
+
+def test_rogue_dir_with_app_main_py_rejected(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr('src.projects.REPO_ROOT', tmp_path)
+    rogue = tmp_path / "rogue-workspace"
+    (rogue / "app").mkdir(parents=True)
+    (rogue / "app" / "main.py").write_text("# rogue\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Project isolation violation"):
+        assert_target_belongs_to_project("client-01", str(rogue))
 
 
 def test_client_03_registered_in_projects() -> None:

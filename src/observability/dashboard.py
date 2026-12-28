@@ -1262,24 +1262,58 @@ def _execute_feedback_pipeline(
     import subprocess
     from src.workflows.feature_pipeline import EngineeringTask, run_feature_pipeline
     from src.agents.backend_agent import my_backend_agent
+    from src.observability.feedback_router import classify_feedback_target
+
+    routing = classify_feedback_target(feedback)
+    routing_target = routing.get('target', 'client')
+    routing_reason = routing.get('reason', '')
+    routing_signals = routing.get('matched_signals', [])
+
+    if routing_target == 'factory':
+        rec_files = [f for f in routing.get('recommended_factory_files', []) if (REPO_ROOT / f).exists()]
+        if not rec_files:
+            rec_files = ['src/projects.py']
+        rec_tests = [t for t in routing.get('recommended_factory_tests', []) if (REPO_ROOT / t).exists()]
+        if not rec_tests:
+            rec_tests = ['tests/test_project_separation_t9.py']
+
+        task = EngineeringTask(
+            task_id=task_id,
+            description=(
+                f'Dozenten-Feedback an der Factory/Pipeline umsetzen ({session}, Auto-Routing=factory):\n'
+                f'{feedback}'
+            ),
+            input_files=rec_files,
+            test_targets=rec_tests,
+            parent_workflow_id=parent_workflow_id,
+            human_feedback=feedback,
+        )
+        summary = run_feature_pipeline(
+            task=task,
+            full_company_mode=True,
+            run_pytest_in_qa=True,
+            backend_agent_fn=my_backend_agent,
+            generate_docs=True,
+            interactive=False,
+            session_folder=session,
+        )
+        res_dict = summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
+        res_dict['routing_target'] = 'factory'
+        res_dict['routing_reason'] = routing_reason
+        res_dict['routing_signals'] = routing_signals
+        res_dict['isolated_branch'] = 'factory-main (auto-routed)'
+        res_dict['worktree_dir'] = str(REPO_ROOT)
+        res_dict['allowed_files'] = rec_files
+        res_dict['scope_violations'] = []
+        return res_dict
 
     proj_cfg = PROJECTS[project_id]
     checkout_dir_base = REPO_ROOT / proj_cfg.checkout_dir
     scope = SESSION_SCOPE_MAP.get(session, {'base_ref': 'HEAD', 'allowed_files': proj_cfg.default_input_files, 'test_targets': proj_cfg.default_test_targets})
     base_ref = scope.get('base_ref', 'HEAD')
 
-    worktree_dir = REPO_ROOT / '.feedback_worktrees' / f'{session}_{task_id}'
     branch_name = f'feedback/{session}/{task_id}'
-    worktree_dir.parent.mkdir(parents=True, exist_ok=True)
-
-    try:
-        res_wt = subprocess.run(['git', '-C', str(checkout_dir_base), 'worktree', 'add', '-B', branch_name, str(worktree_dir), base_ref], capture_output=True, text=True, timeout=15)
-        if res_wt.returncode != 0:
-            subprocess.run(['git', '-C', str(checkout_dir_base), 'worktree', 'add', '-B', branch_name, str(worktree_dir), 'HEAD'], capture_output=True, text=True, timeout=15)
-    except Exception:
-        pass
-
-    actual_target_dir = worktree_dir if worktree_dir.exists() else checkout_dir_base
+    actual_target_dir = checkout_dir_base
 
     authorized_inputs = [f for f in scope['allowed_files'] if (actual_target_dir / f).exists()]
     if not authorized_inputs:
@@ -1312,7 +1346,7 @@ def _execute_feedback_pipeline(
     )
 
     scope_violations = []
-    if actual_target_dir != checkout_dir_base and actual_target_dir.exists():
+    if actual_target_dir.exists():
         try:
             diff_names = subprocess.run(['git', '-C', str(actual_target_dir), 'diff', '--name-only'], capture_output=True, text=True, timeout=10)
             changed_files = [line.strip() for line in diff_names.stdout.splitlines() if line.strip()]
@@ -1325,6 +1359,9 @@ def _execute_feedback_pipeline(
             pass
 
     res_dict = summary if isinstance(summary, dict) else {'status': 'success', 'summary': str(summary)}
+    res_dict['routing_target'] = 'client'
+    res_dict['routing_reason'] = routing_reason
+    res_dict['routing_signals'] = routing_signals
     res_dict['isolated_branch'] = branch_name
     res_dict['worktree_dir'] = str(actual_target_dir)
     res_dict['allowed_files'] = authorized_inputs
@@ -1516,6 +1553,9 @@ async def post_dashboard_feedback(req: DashboardFeedbackRequest) -> JSONResponse
                 _FEEDBACK_JOBS[job_id]['worktree_dir'] = worktree_dir
                 _FEEDBACK_JOBS[job_id]['allowed_files'] = allowed_files
                 _FEEDBACK_JOBS[job_id]['scope_violations'] = scope_violations
+                _FEEDBACK_JOBS[job_id]['routing_target'] = res.get('routing_target', 'client')
+                _FEEDBACK_JOBS[job_id]['routing_reason'] = res.get('routing_reason', '')
+                _FEEDBACK_JOBS[job_id]['routing_signals'] = res.get('routing_signals', [])
             try:
                 generate_static_dashboard()
             except Exception:

@@ -1,0 +1,25 @@
+{
+  "record_type": "human_approval_event",
+  "project_id": "client-03",
+  "session": "session-09",
+  "task_id": "HF-V1-RELEASE",
+  "release_tag": "HF-V1-v0.1",
+  "product_repository": "Vanitas50/client-03-harborflow",
+  "product_commit": "bb0ec51",
+  "supersedes_no_go_trace": "evidence/session-09/ea92d528-9008-461b-a28e-ffb41a3b08b7.jsonl",
+  "previous_gate_decision_preserved": "changes_requested (quality_gate_blocked=true on ea92d528 before human remediation)",
+  "decision": "approved",
+  "quality_gate_blocked": false,
+  "product_tests_passed": true,
+  "test_status": "8 passed (tests/test_hf_v1.py incl. 6/6 SHA256SUMS) + 2 passed (03_TOOLS/public_blackbox/test_smoke_public.py) + 7/7 lecturer hidden acceptance checks",
+  "reviewed_by": "Lars Boos",
+  "cross_platform_verified_by": "David Pisarkiewicz (macOS Apple Silicon)",
+  "timestamp": "2026-12-14T13:40:00+01:00",
+  "human_review_seconds": 120.0,
+  "review_time_source": "measured",
+  "reviewed_warnings": [
+    "Alle Restbefunde aus ea92d528/4bca04c8 (UTC-Z-Format, ValueError-Catch in import_events, Regel 2 (customer_id, event_id)-Uniqueness, Regel 5 effective-event ETA, produktseitiger CSV/JSONL-Importer, .gitattributes fuer SHA256SUMS) wurden vor Commit bb0ec51 vollstaendig behoben und durch 8/8 Tests sowie 2/2 Blackbox-Smoketests bestaetigt."
+  ],
+  "note": "Widerspruchsfreie positive technische Team-Freigabe am nachgebesserten Release-Commit bb0ec51 (Tag HF-V1-v0.1). Das urspruengliche No-Go / changes_requested auf Trace ea92d528 bleibt unveraendert im Audit erhalten. Formale Kundenabnahme durch den Dozenten erfolgt unabhaengig.",
+  "customer_acceptance": "pending"
+}

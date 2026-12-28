@@ -30,7 +30,8 @@ def _snapshot(root: Path) -> dict[str, str]:
 
 
 @pytest.fixture
-def two_checkouts(tmp_path: Path) -> tuple[Path, Path]:
+def two_checkouts(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
+    monkeypatch.setattr('src.projects.REPO_ROOT', tmp_path)
     nw = tmp_path / "client-01-website"
     nw.mkdir(parents=True, exist_ok=True)
     (nw / "index.html").write_text(
