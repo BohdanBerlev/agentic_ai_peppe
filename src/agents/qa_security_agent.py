@@ -113,7 +113,7 @@ def _is_standalone_script(path: Path) -> bool:
 
 def execute_repository_pytest(
     test_targets: list[str] | None = None,
-    timeout_seconds: int = 30,
+    timeout_seconds: int = 90,
     base_dir: str | None = None,
     maxfail: int | None = None,
 ) -> dict[str, Any]:
